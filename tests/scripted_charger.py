@@ -83,7 +83,7 @@ class ScriptedSocket:
     async def send(self, raw: str) -> None:
         self.sent.append(json.loads(raw))
         if self.closed:
-            raise websockets.exceptions.ConnectionClosedOK(None, None)
+            raise self.charger.closed_error(None, None)
         self.charger.answer(self, json.loads(raw))
 
     async def close(self) -> None:
@@ -120,6 +120,11 @@ class ScriptedCharger:
         self.firmware_before_reboot = False
         # The handshake of the next connections, one frame pair each.
         self.next_handshakes: list[tuple[dict[str, Any], dict[str, Any]]] = []
+        # Connections that end before the client can sign in, and how.
+        self.drops_before_auth = 0
+        self.closed_error: type[websockets.exceptions.ConnectionClosed] = (
+            websockets.exceptions.ConnectionClosedOK
+        )
         self._tasks: list[asyncio.Task[None]] = []
 
     async def connect(self, _url: str, **_options: Any) -> ScriptedSocket:
@@ -132,6 +137,9 @@ class ScriptedCharger:
         hello, auth_required = planned or (HELLO, AUTH_REQUIRED)
         socket.put(hello)
         socket.put(auth_required)
+        if self.drops_before_auth:
+            self.drops_before_auth -= 1
+            socket.end()
         return socket
 
     def answer(self, socket: ScriptedSocket, message: dict[str, Any]) -> None:

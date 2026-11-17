@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import issue_registry as ir
+from websockets.exceptions import ConnectionClosedError, ConnectionClosedOK
 
 from custom_components.wattpilot.api.exceptions import WattpilotConnectionError
 from custom_components.wattpilot.const import DOMAIN
@@ -307,3 +308,51 @@ async def test_an_unusable_version_on_a_running_connection_changes_nothing(
         update = hass.states.get("update.wattpilot_firmware")
         assert update.attributes["installed_version"] == charger.firmware
     assert not [message for message in caplog.messages if "reloading" in message]
+
+
+CLOSES = {"closed": ConnectionClosedOK, "dropped": ConnectionClosedError}
+
+
+@pytest.mark.parametrize("closed", CLOSES.values(), ids=CLOSES)
+async def test_a_connection_lost_while_signing_in_is_retried_quietly(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture, closed: type
+) -> None:
+    """
+    The password was never refused: only the link went while answering.
+
+    Taken for a refusal, it would stop the reconnecting; taken for a broken
+    frame, it warned about the charger's data.
+    """
+    caplog.set_level(logging.DEBUG)
+    charger = ScriptedCharger()
+    charger.closed_error = closed
+    async with ScriptedEntry(hass, charger) as scripted:
+        caplog.clear()
+        charger.drops_before_auth = 1
+        connections = len(charger.sockets)
+        charger.sockets[-1].end()
+        assert await until(lambda: len(charger.sockets) >= connections + 2)
+        client = scripted.hub.charger
+        assert await until(lambda: client.connected and client.properties_initialized)
+        assert client.refusal is None
+        assert not [issue for issue in ir.async_get(hass).issues if issue[0] == DOMAIN]
+    warnings = [
+        record.getMessage()
+        for record in caplog.records
+        if record.levelno >= logging.WARNING
+        and record.name.startswith("custom_components.wattpilot")
+    ]
+    assert warnings == []
+
+
+@pytest.mark.parametrize("closed", CLOSES.values(), ids=CLOSES)
+async def test_a_connection_lost_while_signing_in_at_setup_asks_for_no_password(
+    hass: HomeAssistant, closed: type
+) -> None:
+    """A password request here would send the user after a fault they do not have."""
+    charger = ScriptedCharger()
+    charger.closed_error = closed
+    charger.drops_before_auth = 5
+    async with ScriptedEntry(hass, charger) as scripted:
+        assert scripted.entry.state is ConfigEntryState.SETUP_RETRY
+        assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
