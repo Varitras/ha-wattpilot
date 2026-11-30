@@ -1,6 +1,9 @@
 {
   "domain": "wattpilot",
   "name": "Fronius Wattpilot",
+  "categories": [
+    "energy.ev_charging"
+  ],
   "codeowners": [
     "@Varitras"
   ],
