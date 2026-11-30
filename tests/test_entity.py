@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.entity import EntityDescription
 
@@ -57,8 +58,15 @@ async def test_unique_id_and_device_info(
 ) -> None:
     entity = await make_added_entity(hass, fake_charger)
     assert entity.unique_id == "123456-amp"
-    assert (DOMAIN, "123456") in entity.device_info["identifiers"]
-    assert entity.device_info["sw_version"] == "42.5"
+    # Compared whole: Home Assistant 2026.12 turns DeviceInfo from a dict into a
+    # dataclass and reports reading it by key.
+    assert entity.device_info == DeviceInfo(
+        identifiers={(DOMAIN, "123456")},
+        manufacturer="Fronius",
+        model="Wattpilot Home 11 J 2.0",
+        name="Wattpilot",
+        sw_version="42.5",
+    )
 
 
 async def test_initial_value_applied_from_store(
