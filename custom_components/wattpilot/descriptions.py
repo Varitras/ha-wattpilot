@@ -402,7 +402,7 @@ SENSOR_DESCRIPTIONS: tuple[WattpilotSensorEntityDescription, ...] = (
         translation_key="wifi_connection",
         entity_category=EntityCategory.DIAGNOSTIC,
         namespace_value="ssid",
-        namespace_attributes=("ip", "netmask", "gw", "channel", "bssid"),
+        namespace_attributes=("ip", "netmask", "gw", "channel"),
     ),
     WattpilotSensorEntityDescription(
         key="cable_unlock",

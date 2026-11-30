@@ -19,6 +19,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   connection, with the line it failed at.
 - A charger that accepts the connection but never completes it is retried
   ever more slowly, as one that does not answer at all already was.
+- The **Wi-Fi connection** sensor no longer shows the hardware address of
+  the Wi-Fi access point. Home Assistant kept it in its history, and such an
+  address can reveal where the charger is. An automation that read its
+  `bssid` attribute needs another source.
 
 ### Fixed
 
