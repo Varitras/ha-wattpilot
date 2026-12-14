@@ -185,6 +185,20 @@ async def test_nrg_array_maps_power_and_attributes(
     assert sensor.extra_state_attributes["TotalPower"] == 4200
 
 
+async def test_charging_power_writes_no_row_for_a_voltage_that_moved(
+    hass: HomeAssistant, fake_charger: FakeWattpilot
+) -> None:
+    """
+    Home Assistant writes a history row for every change of an attribute,
+    recorded or not: the voltages moved with nearly every update, and most
+    of the sensor's rows held the same power. The phase sensors carry them.
+    """
+    fake_charger._properties["nrg"] = [235.6, 234.0, 234.0, 1.5] + [0] * 7 + [4200]
+    sensor = await make_sensor(hass, fake_charger, "nrg")
+    assert sensor.native_value == 4200
+    assert not sensor.extra_state_attributes
+
+
 async def test_session_energy_reset_not_suppressed(
     hass: HomeAssistant, fake_charger: FakeWattpilot
 ) -> None:
