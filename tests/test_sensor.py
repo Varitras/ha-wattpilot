@@ -71,7 +71,7 @@ EXTRA_SENSOR_UIDS = ENERGY_SPLIT_UIDS | {
     "cdi",
     # The ID chips of a charger without a `cards` list (Wattpilot Flex).
     *(f"chip_{i}" for i in range(10)),
-    # The readings per phase, beside Charging power's attributes.
+    # The readings per phase.
     *(uid for uid, _, _ in PHASE_READINGS),
     # The current limits and the temperature limit among them.
     "cll",
@@ -997,8 +997,7 @@ async def test_unknown_live_power_makes_the_average_unknown(
 async def test_each_phase_reading_has_a_sensor_of_its_own(
     hass: HomeAssistant, fake_charger: FakeWattpilot, uid: str, index: int, unit: str
 ) -> None:
-    """The per-phase readings were only attributes of Charging power, and
-    those stay out of the recorder: no history of them existed at all."""
+    """Each reading per phase has a sensor of its own, with history."""
     fake_charger._properties["nrg"] = [float(slot) for slot in range(16)]
     sensor = await make_sensor(hass, fake_charger, uid)
 

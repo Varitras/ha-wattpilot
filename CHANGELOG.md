@@ -15,7 +15,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   of their own, such as **L1 voltage** or **N power**, disabled by default:
   enable the ones you need and use them instead of the attributes, for
   example `states('sensor.wattpilot_l1_voltage')` instead of
-  `state_attr('sensor.wattpilot_charging_power', 'L1_Voltage')`.
+  `state_attr('sensor.wattpilot_charging_power', 'L1_Voltage')`. Your entity
+  IDs may differ: a charger set up before 0.3.0 has its serial number in them.
 - Setting up or reloading the charger is a little faster: the integration
   reads its description of the charger's settings once per Home Assistant
   start instead of every time.
