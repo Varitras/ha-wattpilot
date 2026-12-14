@@ -8,6 +8,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Breaking:** **Charging power** no longer carries the voltage, current,
+  power and power factor of each phase as attributes. Home Assistant stored
+  a new history entry whenever one of them changed, so the sensor filled the
+  database even while its power stayed the same. The same values are sensors
+  of their own, such as **L1 voltage** or **N power**, disabled by default:
+  enable the ones you need and use them instead of the attributes, for
+  example `states('sensor.wattpilot_l1_voltage')` instead of
+  `state_attr('sensor.wattpilot_charging_power', 'L1_Voltage')`.
 - Setting up or reloading the charger is a little faster: the integration
   reads its description of the charger's settings once per Home Assistant
   start instead of every time.

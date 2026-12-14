@@ -17,7 +17,6 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
 from .descriptions import (
-    NRG_ATTRIBUTES,
     SENSOR_DESCRIPTIONS,
     CompanionRole,
     WattpilotSensorEntityDescription,
@@ -30,7 +29,6 @@ from .readings import (
     describe_shape,
     enum_state,
     fit_for_state,
-    held_positions,
     is_number,
     namespace_get,
     number_or_none,
@@ -107,10 +105,9 @@ class WattpilotSensor(WattpilotEntity, SensorEntity):
     """One charger property as a sensor."""
 
     entity_description: WattpilotSensorEntityDescription
-    # A day or two of hourly prices, rewritten every hour, and per-phase
-    # readings that differ in nearly every update while charging: history
-    # of either would only fill the recorder.
-    _unrecorded_attributes = frozenset({"prices", "readings", *NRG_ATTRIBUTES})
+    # A day or two of hourly prices, rewritten every hour, and the raw readings
+    # behind a highest value: history of either would only fill the recorder.
+    _unrecorded_attributes = frozenset({"prices", "readings"})
     # Held against, not an unknown a null left on display.
     _last_number: float | None = None
 
@@ -190,7 +187,7 @@ class WattpilotSensor(WattpilotEntity, SensorEntity):
         """Pick the reading out of a structured payload, with its attributes."""
         description = self.entity_description
         if description.value_index is not None:
-            return self._unwrap_indexed(value, description.value_index)
+            return at(value, description.value_index)
         if description.namespace_value is not None:
             return self._unwrap_namespace(value, description.namespace_value)
         if description.highest_reading:
@@ -198,13 +195,6 @@ class WattpilotSensor(WattpilotEntity, SensorEntity):
         if description.switched_phases:
             return switched_phase_count(value)
         return value
-
-    def _unwrap_indexed(self, value: Any, index: int) -> Any:  # noqa: ANN401 -- dynamically shaped charger payload
-        reading = at(value, index)  # first: a list short of an attribute froze it
-        attributes = self.entity_description.index_attributes
-        if attributes:
-            self._attr_extra_state_attributes = held_positions(value, attributes)
-        return reading
 
     def _unwrap_namespace(self, value: Any, field: str) -> Any:  # noqa: ANN401 -- dynamically shaped charger payload
         self._attr_extra_state_attributes = {

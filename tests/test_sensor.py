@@ -174,17 +174,6 @@ async def test_enum_sensor_passes_unmapped_value_through(
     assert sensor.native_value == 99
 
 
-async def test_nrg_array_maps_power_and_attributes(
-    hass: HomeAssistant, fake_charger: FakeWattpilot
-) -> None:
-    nrg = [235.6, 234.0, 234.0, 1.5, 0, 0, 0, 0, 0, 0, 0, 4200, 0, 0, 0, 0]
-    fake_charger._properties["nrg"] = nrg
-    sensor = await make_sensor(hass, fake_charger, "nrg")
-    assert sensor.native_value == 4200
-    assert sensor.extra_state_attributes["L1_Voltage"] == 235.6
-    assert sensor.extra_state_attributes["TotalPower"] == 4200
-
-
 async def test_charging_power_writes_no_row_for_a_voltage_that_moved(
     hass: HomeAssistant, fake_charger: FakeWattpilot
 ) -> None:
@@ -889,19 +878,6 @@ def test_the_price_list_stays_out_of_the_recorder() -> None:
     assert by_uid("awcp").entity_registry_enabled_default is False
 
 
-def test_per_phase_readings_stay_out_of_the_recorder() -> None:
-    """The per-phase readings differ in nearly every update while
-    charging, so the recorder stored a new attribute row for nearly every
-    state row. Their history is what the dedicated sensors are for."""
-    indexed = {
-        name
-        for description in SENSOR_DESCRIPTIONS
-        for name in (description.index_attributes or {})
-    }
-    assert indexed
-    assert indexed <= WattpilotSensor._unrecorded_attributes
-
-
 # cdi as recorded on firmware 42.5 on 2026-09-25, with the rbt beside it.
 # While charging it holds the boot clock at the start, not a duration.
 @pytest.mark.parametrize(
@@ -1171,15 +1147,14 @@ async def test_a_short_power_reading_list_still_shows_the_power(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """
-    The power sits at position 11 of nrg; the attributes reach to 15. With
-    12 to 15 entries the attributes were read first, failed, and the power
-    froze at its last value with a warning on every push.
+    The power sits at position 11 of nrg, which can end right after it.
+    Read together with the later positions, the power froze at its last
+    value with a warning on every push.
     """
     fake_charger._properties["nrg"] = [230, 230, 230, 0, 0, 0, 0, 0, 0, 0, 0, 6900]
     sensor = await make_sensor(hass, fake_charger, "nrg")
 
     assert sensor.native_value == 6900
-    assert sensor.extra_state_attributes["L1_Voltage"] == 230
     assert "nrg" not in caplog.text
 
 
