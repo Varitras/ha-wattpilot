@@ -89,6 +89,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   offered as an update.
 - Text the charger sends with a refusal is shortened to one line and has
   long numbers masked before it reaches the log or a repair notice.
+- A connection that drops while the integration signs in to the charger is
+  retried as usual, without a warning about a skipped message in the log.
 
 ## [0.3.0] - 2026-10-21
 

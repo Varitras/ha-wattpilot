@@ -40,7 +40,7 @@ class Connection:
     def __init__(  # noqa: PLR0913 -- every connection knob the client offers
         self,
         url: str,
-        handle_frame: Callable[[str], Awaitable[None]],
+        handle_frame: Callable[[str | bytes], Awaitable[None]],
         on_reset: Callable[[str], None],
         *,
         connect_timeout: float = 30.0,
@@ -388,8 +388,10 @@ class Connection:
                 _LOGGER.debug("Dropping a frame that arrived after the refusal")
                 break
             try:
-                raw = frame.decode("utf-8") if isinstance(frame, bytes) else frame
-                await self._handle_frame(raw)
+                await self._handle_frame(frame)
+            except websockets.exceptions.ConnectionClosed:
+                # Closed while answering the sign-in: a reconnect, not a bad frame.
+                raise
             except Exception as exc:  # noqa: BLE001 -- one frame, not the connection
                 # A failing frame (bad JSON, not UTF-8, nested past the recursion
                 # limit) ended the reader; connection errors end the loop itself.
