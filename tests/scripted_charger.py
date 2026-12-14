@@ -110,6 +110,7 @@ class ScriptedCharger:
         self.offline = False
         self.sockets: list[ScriptedSocket] = []
         self.opened_by: list[str] = []
+        self.connect_options: list[dict[str, Any]] = []
         # The pause in the status stream after a reboot, between its chunks.
         self.status_pause = 0.0
         # The version in the last chunk completes the status in the same frame.
@@ -127,7 +128,8 @@ class ScriptedCharger:
         )
         self._tasks: list[asyncio.Task[None]] = []
 
-    async def connect(self, _url: str, **_options: Any) -> ScriptedSocket:
+    async def connect(self, _url: str, **options: Any) -> ScriptedSocket:
+        self.connect_options.append(options)
         if self.offline:
             raise OSError(113, "No route to host")
         socket = ScriptedSocket(self)

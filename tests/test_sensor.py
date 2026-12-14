@@ -400,6 +400,18 @@ async def test_the_wifi_sensor_keeps_the_access_point_address_out(
     assert sensor.extra_state_attributes["channel"] == 6
 
 
+@pytest.mark.parametrize(
+    ("value", "label"), [(0, "No Problem"), (1, "Lock Problem"), (2, "Unlock Problem")]
+)
+async def test_a_lock_problem_is_not_shown_as_unlocked(
+    hass: HomeAssistant, fake_charger: FakeWattpilot, value: int, label: str
+) -> None:
+    """Lock feedback has a table of its own; it was read with the cable unlock one."""
+    fake_charger._properties["ffb"] = value
+    sensor = await make_sensor(hass, fake_charger, "ffb")
+    assert sensor.native_value == label
+
+
 async def test_inverter_namespace_reads_object_payloads(
     hass: HomeAssistant, fake_charger: FakeWattpilot
 ) -> None:

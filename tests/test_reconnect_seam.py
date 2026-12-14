@@ -310,6 +310,26 @@ async def test_an_unusable_version_on_a_running_connection_changes_nothing(
     assert not [message for message in caplog.messages if "reloading" in message]
 
 
+async def test_the_charger_is_reached_directly_with_a_proxy_set(
+    hass: HomeAssistant,
+) -> None:
+    """
+    The charger is on the local network, where a proxy cannot reach it.
+
+    websockets takes a proxy from the environment unless told not to, and a
+    Home Assistant with HTTP_PROXY set sent the connection through it.
+    """
+    charger = ScriptedCharger()
+    async with ScriptedEntry(hass, charger):
+        connections = len(charger.sockets)
+        charger.sockets[-1].end()
+        assert await until(lambda: len(charger.sockets) > connections)
+    assert {"install", "reader"} <= set(charger.opened_by)
+    assert [options.get("proxy", True) for options in charger.connect_options] == [
+        None
+    ] * len(charger.connect_options)
+
+
 CLOSES = {"closed": ConnectionClosedOK, "dropped": ConnectionClosedError}
 
 
