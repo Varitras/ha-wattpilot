@@ -91,6 +91,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   long numbers masked before it reaches the log or a repair notice.
 - A connection that drops while the integration signs in to the charger is
   retried as usual, without a warning about a skipped message in the log.
+- The integration connects to the charger directly when Home Assistant has a
+  proxy set, for example through `HTTP_PROXY`. It sent the connection through
+  that proxy, which usually cannot reach a device on your local network.
 
 ## [0.3.0] - 2026-10-21
 

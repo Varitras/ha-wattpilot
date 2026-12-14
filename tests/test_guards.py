@@ -513,7 +513,7 @@ def test_manifest_is_consistent() -> None:
     # No wattpilot-api: the client lives in api/ now; mqtt/shell/discovery
     # were never adopted, and with them neither aiomqtt, prompt-toolkit nor
     # pydantic. bcrypt and packaging come with Home Assistant.
-    assert manifest["requirements"] == ["websockets>=14.0"]
+    assert manifest["requirements"] == ["websockets>=15.0"]
     assert manifest["config_flow"] is True
     assert manifest["version"] == "0.3.0"
     assert manifest["codeowners"] == ["@Varitras"]
