@@ -61,9 +61,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The diagnostics download also removes a Wi-Fi key sent as text, the
   Wi-Fi network name in `wss`, the load balancing members and the last ID
   chip read.
-- The diagnostics download removes the charger's serial number from every
-  text, also when the charger leaves it out of its status or reports
-  another one there.
+- The diagnostics download removes the charger's serial number also when the
+  charger leaves it out of its status or reports another one there.
 - An entry from the earlier cloud integration, made local with Reconfigure,
   now checks that the charger at its address is still its own. It never
   did, so another Wattpilot with the same password at that address would
@@ -101,7 +100,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Assistant could not write a state that held one.
 - **Lock feedback** shows its own states: `No Problem`, `Lock Problem` and
   `Unlock Problem`. It used those of the cable unlock status, so a problem
-  locking the cable read `Unlocked`.
+  locking the cable read `Unlocked`. Automations that check the old states
+  need the new ones.
 
 ## [0.3.0] - 2026-10-21
 

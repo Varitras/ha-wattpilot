@@ -314,7 +314,7 @@ async def test_the_charger_is_reached_directly_with_a_proxy_set(
     hass: HomeAssistant,
 ) -> None:
     """
-    The charger is on the local network, where a proxy cannot reach it.
+    The charger is on the local network, which a proxy usually cannot reach.
 
     websockets takes a proxy from the environment unless told not to, and a
     Home Assistant with HTTP_PROXY set sent the connection through it.
