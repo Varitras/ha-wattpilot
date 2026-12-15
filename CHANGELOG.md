@@ -61,6 +61,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The diagnostics download also removes a Wi-Fi key sent as text, the
   Wi-Fi network name in `wss`, the load balancing members and the last ID
   chip read.
+- The diagnostics download removes the charger's serial number from every
+  text, also when the charger leaves it out of its status or reports
+  another one there.
 - An entry from the earlier cloud integration, made local with Reconfigure,
   now checks that the charger at its address is still its own. It never
   did, so another Wattpilot with the same password at that address would
