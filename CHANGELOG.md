@@ -8,11 +8,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.4.0b1] - 2026-12-15
 
-The first candidate for 0.4.0, with many fixes: the ID-chip energy sensors
-of a Wattpilot Home on firmware 43.5 keep their history, a firmware update
-that worked is no longer sometimes reported as failed, and unusual data
-from the charger no longer ends the connection. Requires Home Assistant
-2026.9.0 or newer. Entity IDs stay the same.
+The first beta of 0.4.0, with many fixes. The ID-chip energy sensors of a
+Wattpilot Home keep their history when the charger moves to firmware 43.5,
+and a firmware update that worked is no longer sometimes reported as
+failed. Requires Home Assistant 2026.9.0 or newer. Entity IDs stay the same.
 
 If you use templates or automations, read the three entries marked
 **Breaking** first. They concern **Charging power**, **Wi-Fi connection**
@@ -20,109 +19,95 @@ and **Lock feedback**.
 
 ### Changed
 
-- **Breaking:** **Charging power** no longer carries the voltage, current,
-  power and power factor of each phase as attributes. Home Assistant stored
-  a new history entry whenever one of them changed, so the sensor filled the
-  database even while its power stayed the same. The same values are sensors
-  of their own, such as **L1 voltage** or **N power**, disabled by default:
-  enable the ones you need and use them instead of the attributes, for
-  example `states('sensor.wattpilot_l1_voltage')` instead of
-  `state_attr('sensor.wattpilot_charging_power', 'L1_Voltage')`. Your entity
-  IDs may differ, above all on a charger set up before 0.3.0; each entity's
-  settings show its ID. The `TotalPower` attribute is gone too: it was the
-  same value as the sensor's state, so read the state instead.
-- **Breaking:** The **Wi-Fi connection** sensor no longer shows the hardware
-  address of the Wi-Fi access point. Home Assistant kept it in its history,
-  and such an address can reveal where the charger is. An automation that
-  read its `bssid` attribute needs another source.
-- **Breaking:** **Lock feedback** shows its own states: `No Problem`,
-  `Lock Problem` and `Unlock Problem`. It used those of the cable unlock
-  status, so a problem locking the cable read `Unlocked`. Automations that
-  check the old states need the new ones.
-- Setting up or reloading the charger is a little faster: the integration
-  reads its description of the charger's settings once per Home Assistant
-  start instead of every time.
-- The log is quieter. A connection, a refused password and a reconnect
-  attempt that stalls are logged at debug level only; what you need to act
-  on still reaches you as a repair notice, a password request or a setup
-  error.
-  A message from the charger that keeps failing is warned about once per
-  connection, with the line it failed at.
-- A charger that accepts the connection but never completes it is retried
-  ever more slowly, as one that does not answer at all already was.
+- **Breaking:** **Charging power** no longer has the voltage, current, power
+  and power factor of each phase as attributes. Every change of one of them
+  added a row to Home Assistant's database, even while the power stayed the
+  same. Use the separate sensors instead, such as **L1 voltage** or
+  **N power**. They are disabled by default, so enable the ones you need.
+  In a template, replace
+  `state_attr('sensor.wattpilot_charging_power', 'L1_Voltage')` with
+  `states('sensor.wattpilot_l1_voltage') | float(0)`. Your entity IDs may
+  differ, above all on a charger set up before 0.3.0; each entity's settings
+  show its ID. The `TotalPower` attribute is gone too: read the sensor's
+  state, which is the same value.
+- **Breaking:** **Wi-Fi connection** no longer has the `bssid` attribute, the
+  hardware address of your Wi-Fi access point. Home Assistant kept it in its
+  history, and such an address can reveal where the charger is. There is no
+  replacement in this integration.
+- **Breaking:** **Lock feedback** (disabled by default) showed the wrong
+  texts: a problem locking the cable read `Unlocked`. Automations that check
+  its state need the new texts: `No Problem` instead of `Unknown`,
+  `Lock Problem` instead of `Unlocked`, `Unlock Problem` instead of
+  `Unlock Failed`.
+- The log is quieter. Normal connections, a refused password and stalled
+  reconnects appear only with debug logging on. What you need to act on still
+  reaches you as a repair notice, a password request or a setup error. A
+  message from the charger that fails again and again is warned about once
+  per connection.
+- A charger that accepts the connection but never gets ready is retried at
+  growing intervals of up to five minutes, like one that does not answer.
+- Setting up or reloading the charger is a little faster.
 
 ### Fixed
 
-- A Wattpilot Home on firmware 43.5 no longer reports its ID-chip list but
-  one energy key per chip, as the Flex does. The existing **ID chip N
-  energy** sensors move over to those keys and keep their entity IDs and
-  history. They used to go unavailable while the same chips came back as
-  new, disabled entities. If both sets exist already, the repair notice
-  about entities that could not be migrated lists the old ones.
-- **Charging current preset** offers only whole amperes. A preset the
-  charger reported as `true` or `12.9` showed as "True A" or "12.9 A",
-  and choosing it set 1 A or 12 A.
-- A number set to NaN, for example by an action with `value: "nan"`, is
-  refused with an error. The price limit sent it to the charger, and the
-  next-trip energy changed its unit before failing.
-- **Local time** reads unknown when the charger sends a time without its
-  UTC offset, or one with no UTC equivalent, such as the first hour of
-  year 1. Home Assistant refused such a value, and the sensor, once
-  enabled, was not added at all.
-- **Button current change lock** set to "Never locked" reached the charger
-  as "Locked when car is connected". Each option is now sent as offered.
-- **Next trip energy** set with a fraction is rounded to the nearest Wh. It
-  was cut off.
-- A value the charger sends that is too long for a state (over 255
-  characters as text), such as an inverter label, reads unknown. Home
-  Assistant refused it and logged the whole text as an error.
-- **Charging power** keeps updating when the charger sends a shorter
-  reading list than usual. It froze, with a warning on every update.
-- A `true` where the charger should send a number no longer shows as the
-  value 1, "True", 00:00:01 or as the option or state numbered 1.
-- **Charging current preset** offers only currents the charger allows for
-  its model, 6 to 16 A or 6 to 32 A.
-- A message from the charger that cannot be read is skipped and the
-  connection stays up. Some such messages ended the connection for good,
-  and every entity stayed unavailable until a reload.
-- The diagnostics download also removes a Wi-Fi key sent as text, the
-  Wi-Fi network name in `wss`, the load balancing members and the last ID
-  chip read.
-- The diagnostics download removes the charger's serial number also when the
-  charger leaves it out of its status or reports another one there.
-- An entry from the earlier cloud integration, made local with Reconfigure,
-  now checks that the charger at its address is still its own. It never
-  did, so another Wattpilot with the same password at that address would
-  have taken over its entities and history.
-- Reauthentication and Reconfigure name a different charger at the address
-  as such. When its password differed too, they reported a wrong password.
-- Installing a firmware version the charger does not offer, for example
-  through a typo in an action, is refused with an error. It was sent to the
-  charger as is.
-- Unloading or reloading no longer fails when closing the connection
-  fails. The entry then refused every reload until Home Assistant
-  restarted.
+- **ID chip N energy** on a Wattpilot Home: firmware 43.5 reports the chips
+  in a new way. The sensors now keep their entity IDs and history when the
+  charger gets that firmware. Before, they became unavailable and the same
+  chips came back as new, disabled sensors. If that has already happened to
+  you, the two sets are not merged: a repair notice lists the old sensors,
+  which keep their history. Enable the new ones to go on recording, and
+  delete the old ones once you no longer need their history.
 - A firmware update installed through Home Assistant could be reported as
-  failed although it worked, as the reload for the new firmware started
-  while the update was still reconnecting. The reload now waits for the
-  update to end and for the connection, and no longer logs the charger as
-  unavailable.
-- A handshake that lacks a field the integration needs ends the attempt at
-  once, and the integration tries again; setup names the field, and the
-  debug log does when it lasts. It ran into a timeout without a cause, or
-  answered with an empty secret.
-- A command answer that does not say whether it succeeded counts as refused
-  at once instead of after the timeout.
-- A firmware version reported empty, blank or not as text is ignored: the
-  last good one stays, nothing reloads, and a blank version is no longer
-  offered as an update.
-- Text the charger sends with a refusal is shortened to one line and has
-  long numbers masked before it reaches the log or a repair notice.
-- The integration connects to the charger directly when Home Assistant has a
-  proxy set, for example through `HTTP_PROXY`. It sent the connection through
-  that proxy, which usually cannot reach a device on your local network.
-- A broken character in a text from the charger is shown as "?". Home
-  Assistant could not write a state that held one.
+  failed although it had worked. The integration now waits for the update to
+  finish before it reloads.
+- Installing a firmware version the charger does not offer, for example after
+  a typo in an action, is refused with an error. Before, it was sent to the
+  charger.
+- An empty or unreadable firmware version from the charger is ignored. It
+  caused a reload or was offered as an update.
+- **Button current change lock**: choosing "Never locked" sent the charger
+  the same value as "Locked when car is connected". Each option now sends its
+  own value.
+- **Charging current preset** offers only whole amperes within the range of
+  your model, 6 to 16 A or 6 to 32 A. Other presets the charger reported were
+  offered and sent as well.
+- **Next trip energy** is rounded to the nearest Wh. Fractions were cut off.
+- Setting a number to something that is not a number, for example `nan` from
+  a faulty template, is refused with an error. **Maximum price** sent it to
+  the charger.
+- The integration connects to the charger directly even if Home Assistant
+  uses a proxy, for example through `HTTP_PROXY`. Before, it used that proxy,
+  which usually cannot reach a device on your local network.
+- An entry carried over from the earlier integration with a cloud connection
+  and switched to local with **Reconfigure** now makes sure that it keeps
+  talking to the same charger. Before, another Wattpilot with the same
+  password at that address would have taken over its entities and history.
+- If another charger answers at the address, **Reconfigure** and the password
+  request say so, also when its password is different. Before, they reported
+  a wrong password.
+- Reloading no longer fails when closing the old connection goes wrong.
+  Before, only a restart of Home Assistant helped.
+- An incomplete sign-in message from the charger ends the attempt at once
+  instead of after a long wait. The integration then tries again, and a
+  failed setup says what was missing.
+- If the charger's answer to a command does not say whether it worked, you
+  get an error at once instead of after ten seconds.
+- **Charging power** keeps updating when the charger sends fewer readings
+  than usual. It stayed at its last value.
+- **Local time** (disabled by default) reads unknown when the charger sends a
+  time without its time zone. Before, the sensor was not added at all.
+- Faulty values from the charger no longer show up as real ones: a `true` in
+  place of a number showed as 1, and half of a split character made a text
+  unusable for Home Assistant; it now shows as "?".
+- One more kind of unreadable message from the charger is skipped. It ended
+  the connection until a reload.
+- The diagnostics download also hides a Wi-Fi password sent as text, the
+  Wi-Fi name in one more place, the chargers in a load balancing group, the
+  last ID chip read, and the serial number where it was missed before. Still
+  look over the file before you post it.
+- A text from the charger that is too long for Home Assistant to show is no
+  longer written to the log in full. The reason the charger gives for a
+  refusal is cut to one short line, with long numbers hidden.
 
 ## [0.3.0] - 2026-10-21
 
