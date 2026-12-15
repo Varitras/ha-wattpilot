@@ -29,7 +29,7 @@ from .exceptions import (
     WattpilotError,
     device_text,
 )
-from .models import AuthHashType, CloudInfo, DeviceInfo, is_text, missing_field
+from .models import AuthHashType, CloudInfo, DeviceInfo, cleaned, is_text, missing_field
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -586,6 +586,7 @@ class Wattpilot:
         # Type only, never the payload. Frames carry Wi-Fi passwords, cloud
         # tokens and OCPP keys, and DEBUG logging is one toggle away in the UI.
         _LOGGER.debug("Message received: %s (%d bytes)", _message_type(raw), len(raw))
+        raw = cleaned(raw)
         msg = json.loads(raw)
         msg_type = msg.get("type", "")
         ns = json.loads(raw, object_hook=lambda d: SimpleNamespace(**d))

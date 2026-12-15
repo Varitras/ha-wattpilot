@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -52,6 +53,17 @@ def missing_field(msg_type: str, message: dict[str, Any], serial: str) -> str | 
 def _fields_to_check(msg_type: str, message: dict[str, Any]) -> tuple[str, ...]:
     sent = (name for name in _OPTIONAL_TEXT.get(msg_type, ()) if name in message)
     return (*_REQUIRED_TEXT.get(msg_type, ()), *sent)
+
+
+def cleaned(raw: str | bytes) -> str:
+    """
+    Return a JSON frame with each half of a split character as a "?".
+
+    JSON accepts one, escaped or as bytes; Home Assistant cannot write a
+    state that holds it.
+    """
+    text = json.dumps(json.loads(raw), ensure_ascii=False)
+    return text.encode("utf-8", "replace").decode("utf-8")
 
 
 def is_text(value: object) -> bool:

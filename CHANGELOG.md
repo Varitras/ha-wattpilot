@@ -97,6 +97,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The integration connects to the charger directly when Home Assistant has a
   proxy set, for example through `HTTP_PROXY`. It sent the connection through
   that proxy, which usually cannot reach a device on your local network.
+- A broken character in a text from the charger is shown as "?". Home
+  Assistant could not write a state that held one.
 - **Lock feedback** shows its own states: `No Problem`, `Lock Problem` and
   `Unlock Problem`. It used those of the cable unlock status, so a problem
   locking the cable read `Unlocked`.
