@@ -177,7 +177,6 @@ class WattpilotSensorEntityDescription(
 
     enum: dict[Any, str] | None = None
     value_index: int | None = None
-    index_attributes: dict[str, int] | None = None
     namespace_value: str | None = None
     namespace_attributes: tuple[str, ...] = ()
     html_unescape: bool = False
@@ -202,7 +201,7 @@ class CompanionRole(StrEnum):
     LIVE_POWER = "live_power"  # nrg, whose total power tells an idle charger
 
 
-NRG_ATTRIBUTES = {
+NRG_POSITIONS = {
     "L1_Voltage": 0,
     "L2_Voltage": 1,
     "L3_Voltage": 2,
@@ -475,10 +474,9 @@ SENSOR_DESCRIPTIONS: tuple[WattpilotSensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="W",
         value_index=11,
-        index_attributes=NRG_ATTRIBUTES,
     ),
-    # Per phase with history: Charging power's attributes, which the fork had
-    # and templates read, stay out of the recorder.
+    # Per phase, not as attributes of Charging power: Home Assistant writes a
+    # history row for every attribute change, and the voltages move constantly.
     *(
         WattpilotSensorEntityDescription(
             key=f"{phase}_{quantity}",
@@ -489,7 +487,7 @@ SENSOR_DESCRIPTIONS: tuple[WattpilotSensorEntityDescription, ...] = (
             state_class=SensorStateClass.MEASUREMENT,
             native_unit_of_measurement=unit,
             suggested_display_precision=precision,
-            value_index=NRG_ATTRIBUTES[f"{phase.upper()}_{slot}"],
+            value_index=NRG_POSITIONS[f"{phase.upper()}_{slot}"],
             entity_registry_enabled_default=False,
         )
         for quantity, slot, device_class, unit, precision in (
@@ -499,7 +497,7 @@ SENSOR_DESCRIPTIONS: tuple[WattpilotSensorEntityDescription, ...] = (
             ("power_factor", "PowerRelative", SensorDeviceClass.POWER_FACTOR, "%", 0),
         )
         for phase in ("l1", "l2", "l3", "n")
-        if f"{phase.upper()}_{slot}" in NRG_ATTRIBUTES  # no current on N
+        if f"{phase.upper()}_{slot}" in NRG_POSITIONS  # no current on N
     ),
     WattpilotSensorEntityDescription(
         key="webserver_queue",

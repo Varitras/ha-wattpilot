@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any, TypeGuard
 from homeassistant.const import MAX_LENGTH_STATE_STATE
 from homeassistant.util import dt as dt_util
 
-from .descriptions import MILLISECONDS_PER_MINUTE, NRG_ATTRIBUTES
+from .descriptions import MILLISECONDS_PER_MINUTE, NRG_POSITIONS
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -125,15 +125,6 @@ def enum_state(table: Mapping[Any, str], value: Any) -> Any:  # noqa: ANN401 -- 
     return None if isinstance(value, bool) else value
 
 
-def held_positions(values: list[Any], positions: dict[str, int]) -> dict[str, Any]:
-    """Name each position *values* holds; one past its end is left out."""
-    return {
-        name: values[position]
-        for name, position in positions.items()
-        if position < len(values)
-    }
-
-
 def is_number(value: Any) -> TypeGuard[float]:  # noqa: ANN401 -- charger payload
     """Return whether *value* is a finite number: HA refuses NaN and infinity."""
     # Not math.isfinite: an int past the float range raises there. Not a
@@ -199,7 +190,7 @@ def switched_phase_count(pha: Any) -> int | None:  # noqa: ANN401 -- charger pay
 
 def total_power(nrg: Any) -> float | None:  # noqa: ANN401 -- charger payload
     """Return the total power in an nrg reading, or None without a number there."""
-    index = NRG_ATTRIBUTES["TotalPower"]
+    index = NRG_POSITIONS["TotalPower"]
     if not isinstance(nrg, list) or len(nrg) <= index:
         return None
     reading = nrg[index]

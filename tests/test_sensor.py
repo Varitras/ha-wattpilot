@@ -71,7 +71,7 @@ EXTRA_SENSOR_UIDS = ENERGY_SPLIT_UIDS | {
     "cdi",
     # The ID chips of a charger without a `cards` list (Wattpilot Flex).
     *(f"chip_{i}" for i in range(10)),
-    # The readings per phase, beside Charging power's attributes.
+    # The readings per phase.
     *(uid for uid, _, _ in PHASE_READINGS),
     # The current limits and the temperature limit among them.
     "cll",
@@ -174,15 +174,18 @@ async def test_enum_sensor_passes_unmapped_value_through(
     assert sensor.native_value == 99
 
 
-async def test_nrg_array_maps_power_and_attributes(
+async def test_charging_power_writes_no_row_for_a_voltage_that_moved(
     hass: HomeAssistant, fake_charger: FakeWattpilot
 ) -> None:
-    nrg = [235.6, 234.0, 234.0, 1.5, 0, 0, 0, 0, 0, 0, 0, 4200, 0, 0, 0, 0]
-    fake_charger._properties["nrg"] = nrg
+    """
+    Home Assistant writes a history row for every change of an attribute,
+    recorded or not: the voltages moved with nearly every update, and most
+    of the sensor's rows held the same power. The phase sensors carry them.
+    """
+    fake_charger._properties["nrg"] = [235.6, 234.0, 234.0, 1.5] + [0] * 7 + [4200]
     sensor = await make_sensor(hass, fake_charger, "nrg")
     assert sensor.native_value == 4200
-    assert sensor.extra_state_attributes["L1_Voltage"] == 235.6
-    assert sensor.extra_state_attributes["TotalPower"] == 4200
+    assert not sensor.extra_state_attributes
 
 
 async def test_session_energy_reset_not_suppressed(
@@ -875,19 +878,6 @@ def test_the_price_list_stays_out_of_the_recorder() -> None:
     assert by_uid("awcp").entity_registry_enabled_default is False
 
 
-def test_per_phase_readings_stay_out_of_the_recorder() -> None:
-    """The per-phase readings differ in nearly every update while
-    charging, so the recorder stored a new attribute row for nearly every
-    state row. Their history is what the dedicated sensors are for."""
-    indexed = {
-        name
-        for description in SENSOR_DESCRIPTIONS
-        for name in (description.index_attributes or {})
-    }
-    assert indexed
-    assert indexed <= WattpilotSensor._unrecorded_attributes
-
-
 # cdi as recorded on firmware 42.5 on 2026-09-25, with the rbt beside it.
 # While charging it holds the boot clock at the start, not a duration.
 @pytest.mark.parametrize(
@@ -1007,8 +997,7 @@ async def test_unknown_live_power_makes_the_average_unknown(
 async def test_each_phase_reading_has_a_sensor_of_its_own(
     hass: HomeAssistant, fake_charger: FakeWattpilot, uid: str, index: int, unit: str
 ) -> None:
-    """The per-phase readings were only attributes of Charging power, and
-    those stay out of the recorder: no history of them existed at all."""
+    """Each reading per phase has a sensor of its own, with history."""
     fake_charger._properties["nrg"] = [float(slot) for slot in range(16)]
     sensor = await make_sensor(hass, fake_charger, uid)
 
@@ -1157,15 +1146,14 @@ async def test_a_short_power_reading_list_still_shows_the_power(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """
-    The power sits at position 11 of nrg; the attributes reach to 15. With
-    12 to 15 entries the attributes were read first, failed, and the power
-    froze at its last value with a warning on every push.
+    The power sits at position 11 of nrg, which can end right after it.
+    Read together with the later positions, the power froze at its last
+    value with a warning on every push.
     """
     fake_charger._properties["nrg"] = [230, 230, 230, 0, 0, 0, 0, 0, 0, 0, 0, 6900]
     sensor = await make_sensor(hass, fake_charger, "nrg")
 
     assert sensor.native_value == 6900
-    assert sensor.extra_state_attributes["L1_Voltage"] == 230
     assert "nrg" not in caplog.text
 
 
