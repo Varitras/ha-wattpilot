@@ -214,6 +214,35 @@ async def test_diagnostics_redact_sensitive_data(
     assert all(scan["bssid"] == MAC_SENTINEL for scan in properties["scan"])
 
 
+@pytest.mark.parametrize("sse", ["91234567", "87654321", "", None, "missing"])
+async def test_the_serial_leaves_no_trace_whatever_the_status_says_it_is(
+    hass: HomeAssistant, fake_charger: FakeWattpilot, sse: str | None
+) -> None:
+    """
+    Users attach the download to public issues.
+
+    The serial to look for came from the status alone: one that lacked it,
+    or named another, left the charger's own in every text that quoted it.
+    """
+    # Not the 123456 of the fake: that is what a serial is replaced by.
+    fake_charger.serial = "91234567"
+    fake_charger._properties["sse"] = sse
+    if sse == "missing":
+        del fake_charger._properties["sse"]
+    quoted = f"charger 91234567, reported as {sse}"
+    fake_charger._properties["cci"] = {"message": quoted}
+    fake_charger._properties["newKey"] = [{"text": quoted}]
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=V2_LOCAL_DATA, version=2, unique_id="91234567"
+    )
+    assert await setup_entry(hass, entry, fake_charger)
+
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert "91234567" not in json.dumps(result)
+    assert "87654321" not in json.dumps(result)
+
+
 def test_time_server_host_is_not_exposed() -> None:
     """`ts` is the configured NTP server. A public pool name is
     harmless, an internal hostname or private IP is not, and the redaction

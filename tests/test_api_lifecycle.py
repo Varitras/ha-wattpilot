@@ -805,6 +805,40 @@ async def test_a_binary_frame_that_is_not_utf8_does_not_end_the_reader(
             await task
 
 
+HALF_A_CHARACTER = (
+    b'{"type": "deltaStatus", "status": {"amp": 6, "x": "Home\xed\xa0\x80"}}'
+)
+
+
+@pytest.mark.parametrize(
+    ("frame", "text"),
+    [
+        (HALF_A_CHARACTER, "Home?"),
+        (r'{"type": "deltaStatus", "status": {"amp": 6, "x": "Home\ud800"}}', "Home?"),
+        (r'{"type": "deltaStatus", "status": {"amp": 6, "x": "\ud83d\ude00"}}', "😀"),
+    ],
+    ids=["binary", "escaped", "a whole character"],
+)
+async def test_half_a_character_does_not_make_a_state_unwritable(
+    client: Wattpilot, frame: str | bytes, text: str
+) -> None:
+    """
+    JSON accepts one half of a character that takes two; UTF-8 does not.
+
+    Home Assistant could not write a state that held one.
+    """
+    client._connection.socket = FakeSocket([frame])  # type: ignore[assignment,list-item]
+    task = asyncio.create_task(client._connection._message_loop())
+    try:
+        await _settle(lambda: client.all_properties.get("amp") == 6)
+        assert client.all_properties.get("amp") == 6
+        assert client.all_properties["x"] == text
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+
 async def test_an_empty_array_does_not_end_the_reader(client: Wattpilot) -> None:
     """`nrg` arrives as a list the client indexes into. An empty one raised
     IndexError, which the frame guard did not catch -- so the reader stopped
