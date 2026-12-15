@@ -40,7 +40,7 @@ class Connection:
     def __init__(  # noqa: PLR0913 -- every connection knob the client offers
         self,
         url: str,
-        handle_frame: Callable[[str], Awaitable[None]],
+        handle_frame: Callable[[str | bytes], Awaitable[None]],
         on_reset: Callable[[str], None],
         *,
         connect_timeout: float = 30.0,
@@ -197,26 +197,27 @@ class Connection:
     async def _finish_initialization(self) -> None:
         if not self._initialized:
             async with self._cleanup_on_failure():
-                await self._wait_for(
-                    "property initialization",
-                    self._initialized_event,
-                    self.init_timeout,
-                )
+                await self._wait_initialized()
+
+    async def _wait_initialized(self) -> None:
+        await self._wait_for(
+            "property initialization", self._initialized_event, self.init_timeout
+        )
+
+    async def _dial(self) -> websockets.asyncio.client.ClientConnection:
+        # websockets takes a proxy from the environment; one rarely reaches a LAN.
+        return await websockets.asyncio.client.connect(self._url, proxy=None)
 
     async def _open_socket(self) -> None:
         self.begin()
-        self.socket = await websockets.asyncio.client.connect(self._url)
+        self.socket = await self._dial()
         self.message_loop_task = asyncio.create_task(self._message_loop())
 
         async with self._cleanup_on_failure():
             await self._wait_for(
                 "authentication", self._authenticated_event, self.connect_timeout
             )
-            await self._wait_for(
-                "property initialization",
-                self._initialized_event,
-                self.init_timeout,
-            )
+            await self._wait_initialized()
 
     def resume_reconnecting(self) -> None:
         """Restart the reconnect loop after a failed attempt -- not after a refusal."""
@@ -254,9 +255,8 @@ class Connection:
         self._initialized_event.clear()
         self._authenticated_event.clear()
         self.fatal_error = None
-        # An automatic reconnect never passes through close(), so this is the
-        # only place that answers commands sent on the socket that just went
-        # away.
+        # An automatic reconnect never passes through close(), so this is the only
+        # place that answers commands sent on the socket that just went away.
         self._on_reset("Connection closed")
 
     async def close(self) -> None:
@@ -388,8 +388,10 @@ class Connection:
                 _LOGGER.debug("Dropping a frame that arrived after the refusal")
                 break
             try:
-                raw = frame.decode("utf-8") if isinstance(frame, bytes) else frame
-                await self._handle_frame(raw)
+                await self._handle_frame(frame)
+            except websockets.exceptions.ConnectionClosed:
+                # Closed while answering the sign-in: a reconnect, not a bad frame.
+                raise
             except Exception as exc:  # noqa: BLE001 -- one frame, not the connection
                 # A failing frame (bad JSON, not UTF-8, nested past the recursion
                 # limit) ended the reader; connection errors end the loop itself.
@@ -428,7 +430,7 @@ class Connection:
                 self._reconnect_delay = min(delay * 2, self._reconnect_delay_max)
                 try:
                     self.begin()
-                    self.socket = await websockets.asyncio.client.connect(self._url)
+                    self.socket = await self._dial()
                     self._readiness_guard = asyncio.create_task(self._guard_readiness())
                 except (OSError, websockets.exceptions.WebSocketException) as exc:
                     # Once per cycle while the charger is away: DEBUG, not WARNING.

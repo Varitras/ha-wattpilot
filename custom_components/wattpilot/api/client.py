@@ -29,7 +29,7 @@ from .exceptions import (
     WattpilotError,
     device_text,
 )
-from .models import AuthHashType, CloudInfo, DeviceInfo, is_text, missing_field
+from .models import AuthHashType, CloudInfo, DeviceInfo, cleaned, is_text, missing_field
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -96,7 +96,7 @@ def mask_serial(serial: str | None) -> str:
     return "*" * hidden + serial[hidden:]
 
 
-def _message_type(raw: str) -> str:
+def _message_type(raw: str | bytes) -> str:
     """Return the frame's type, for logging without its payload."""
     try:
         parsed = json.loads(raw)
@@ -582,10 +582,11 @@ class Wattpilot:
     # One branch per message type the charger sends; the dispatch is the
     # function's whole content. The complexity ratchet in tests/ freezes
     # the number so it cannot creep upward unnoticed.
-    async def _handle_message(self, raw: str) -> None:
+    async def _handle_message(self, raw: str | bytes) -> None:
         # Type only, never the payload. Frames carry Wi-Fi passwords, cloud
         # tokens and OCPP keys, and DEBUG logging is one toggle away in the UI.
         _LOGGER.debug("Message received: %s (%d bytes)", _message_type(raw), len(raw))
+        raw = cleaned(raw)
         msg = json.loads(raw)
         msg_type = msg.get("type", "")
         ns = json.loads(raw, object_hook=lambda d: SimpleNamespace(**d))

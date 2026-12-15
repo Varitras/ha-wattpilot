@@ -184,11 +184,11 @@ def _documentation_address(match: re.Match[str]) -> str:
     return "192.0.2.1"
 
 
-def _scrub_text(text: str, serial: str | None) -> str:
+def _scrub_text(text: str, serials: tuple[str | None, ...]) -> str:
     # Non-hex sentinel (see MAC_SENTINEL): a hex, MAC-shaped replacement
     # would be re-matched by MAC_RE and trip the "no MAC leaked" guard.
     text = MAC_RE.sub(MAC_SENTINEL, text)
-    if serial:
+    for serial in filter(None, serials):
         text = text.replace(serial, REPLACE["sse"])
     text = IPV4_CANDIDATE.sub(_documentation_address, text)
     return IPV6_CANDIDATE.sub(_documentation_address, text)
@@ -204,19 +204,19 @@ def _field_replacement(key: str, value: Any) -> Any:  # noqa: ANN401 -- untyped 
     return _KEEP
 
 
-def scrub(value: Any, serial: str | None = None) -> Any:  # noqa: ANN401 -- recurses over untyped JSON
+def scrub(value: Any, *serials: str | None) -> Any:  # noqa: ANN401 -- recurses over untyped JSON
     """Replace MACs, addresses, the serial and network fields in JSON values."""
     if isinstance(value, str):
-        return _scrub_text(value, serial)
+        return _scrub_text(value, serials)
     if isinstance(value, dict):
-        cleaned = {k: scrub(v, serial) for k, v in value.items()}
+        cleaned = {k: scrub(v, *serials) for k, v in value.items()}
         for key, current in cleaned.items():
             replacement = _field_replacement(key, current)
             if replacement is not _KEEP:
                 cleaned[key] = replacement
         return cleaned
     if isinstance(value, list):
-        return [scrub(item, serial) for item in value]
+        return [scrub(item, *serials) for item in value]
     return value
 
 
@@ -280,7 +280,7 @@ def _replacement_for(key: str, value: Any) -> Any:  # noqa: ANN401 -- untyped JS
     return _stand_in(value, REPLACE.get(key, _KEEP))
 
 
-def _sanitized_companion(value: Any, serial: str | None) -> Any:  # noqa: ANN401 -- untyped JSON
+def _sanitized_companion(value: Any, *serials: str | None) -> Any:  # noqa: ANN401 -- untyped JSON
     """Paired companion device, e.g. a solar inverter's DataManager."""
     # model/deviceFamily/message are fixed product constants and pass
     # through scrub() unchanged.
@@ -289,22 +289,22 @@ def _sanitized_companion(value: Any, serial: str | None) -> Any:  # noqa: ANN401
         # whole diagnostics download with it -- the one thing a user needs
         # when reporting a problem.
         return UNEXPECTED_SHAPE
-    companion = scrub(value, serial)
+    companion = scrub(value, *serials)
     for field, replacement in _COMPANION_STAND_INS.items():
         companion[field] = _stand_in(companion.get(field), replacement)
     return companion
 
 
-def sanitize_property(key: str, value: Any, serial: str | None = None) -> Any:  # noqa: ANN401 -- untyped JSON
+def sanitize_property(key: str, value: Any, *serials: str | None) -> Any:  # noqa: ANN401 -- untyped JSON
     """
     Sanitize one charger property. Callers must skip DROP_KEYS first.
 
-    *serial* is the charger's own, removed from any text that quotes it.
+    *serials* name the charger and are removed from any text that quotes them.
     """
     if key == "cards":
         return _sanitized_cards(value)
     if key == "cci":
-        return _sanitized_companion(value, serial)
+        return _sanitized_companion(value, *serials)
     if key == "ts" and isinstance(value, str):
         # timeServer: a public pool name is harmless, an internal hostname or
         # a private IP is not, and nothing in the value tells them apart, so
@@ -315,7 +315,7 @@ def sanitize_property(key: str, value: Any, serial: str | None = None) -> Any:  
     replacement = _replacement_for(key, value)
     if replacement is not _KEEP:
         return replacement
-    return scrub(value, serial)
+    return scrub(value, *serials)
 
 
 def sanitize_snapshot(
@@ -324,14 +324,14 @@ def sanitize_snapshot(
     """
     Return a property snapshot with identifying values dropped or replaced.
 
-    *serial* defaults to the snapshot's own `sse`. A delta or a later chunk
-    of the full status has none: a caller that knows the serial passes it.
+    The snapshot's own `sse` is removed from every text, and so is *serial*:
+    a delta or a later chunk of the full status has no `sse`, and a charger
+    may report another one than it signed in with.
     """
-    own_serial = snapshot.get("sse")
-    if serial is None and isinstance(own_serial, str):
-        serial = own_serial
+    known = (serial, snapshot.get("sse"))
+    serials = [text for text in known if isinstance(text, str)]
     return {
-        key: sanitize_property(key, value, serial)
+        key: sanitize_property(key, value, *serials)
         for key, value in snapshot.items()
         if key not in DROP_KEYS
     }

@@ -19,6 +19,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   connection, with the line it failed at.
 - A charger that accepts the connection but never completes it is retried
   ever more slowly, as one that does not answer at all already was.
+- The **Wi-Fi connection** sensor no longer shows the hardware address of
+  the Wi-Fi access point. Home Assistant kept it in its history, and such an
+  address can reveal where the charger is. An automation that read its
+  `bssid` attribute needs another source.
 
 ### Fixed
 
@@ -57,6 +61,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The diagnostics download also removes a Wi-Fi key sent as text, the
   Wi-Fi network name in `wss`, the load balancing members and the last ID
   chip read.
+- The diagnostics download removes the charger's serial number also when the
+  charger leaves it out of its status or reports another one there.
 - An entry from the earlier cloud integration, made local with Reconfigure,
   now checks that the charger at its address is still its own. It never
   did, so another Wattpilot with the same password at that address would
@@ -85,6 +91,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   offered as an update.
 - Text the charger sends with a refusal is shortened to one line and has
   long numbers masked before it reaches the log or a repair notice.
+- A connection that drops while the integration signs in to the charger is
+  retried as usual, without a warning about a skipped message in the log.
+- The integration connects to the charger directly when Home Assistant has a
+  proxy set, for example through `HTTP_PROXY`. It sent the connection through
+  that proxy, which usually cannot reach a device on your local network.
+- A broken character in a text from the charger is shown as "?". Home
+  Assistant could not write a state that held one.
+- **Lock feedback** shows its own states: `No Problem`, `Lock Problem` and
+  `Unlock Problem`. It used those of the cable unlock status, so a problem
+  locking the cable read `Unlocked`. Automations that check the old states
+  need the new ones.
 
 ## [0.3.0] - 2026-10-21
 

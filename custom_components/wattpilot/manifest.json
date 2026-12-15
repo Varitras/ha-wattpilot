@@ -1,6 +1,9 @@
 {
   "domain": "wattpilot",
   "name": "Fronius Wattpilot",
+  "categories": [
+    "energy.ev_charging"
+  ],
   "codeowners": [
     "@Varitras"
   ],
@@ -13,7 +16,7 @@
     "custom_components.wattpilot"
   ],
   "requirements": [
-    "websockets>=14.0"
+    "websockets>=15.0"
   ],
   "version": "0.3.0",
   "zeroconf": [

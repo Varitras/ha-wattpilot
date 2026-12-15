@@ -379,6 +379,39 @@ async def test_inverter_namespace_unescapes_label(
     assert sensor.extra_state_attributes["model"] == "Gen24"
 
 
+async def test_the_wifi_sensor_keeps_the_access_point_address_out(
+    hass: HomeAssistant, fake_charger: FakeWattpilot
+) -> None:
+    """
+    A BSSID is the hardware address of the access point.
+
+    Services map it to a place, and attributes go to the history: the
+    diagnostics already masked it, the attribute showed it in full.
+    """
+    fake_charger._properties["ccw"] = {
+        "ssid": "Homenet",
+        "bssid": "AA:BB:CC:DD:EE:FF",
+        "ip": "192.0.2.5",
+        "channel": 6,
+    }
+    sensor = await make_sensor(hass, fake_charger, "ccw")
+    assert sensor.native_value == "Homenet"
+    assert "bssid" not in sensor.extra_state_attributes
+    assert sensor.extra_state_attributes["channel"] == 6
+
+
+@pytest.mark.parametrize(
+    ("value", "label"), [(0, "No Problem"), (1, "Lock Problem"), (2, "Unlock Problem")]
+)
+async def test_a_lock_problem_is_not_shown_as_unlocked(
+    hass: HomeAssistant, fake_charger: FakeWattpilot, value: int, label: str
+) -> None:
+    """Lock feedback has a table of its own; it was read with the cable unlock one."""
+    fake_charger._properties["ffb"] = value
+    sensor = await make_sensor(hass, fake_charger, "ffb")
+    assert sensor.native_value == label
+
+
 async def test_inverter_namespace_reads_object_payloads(
     hass: HomeAssistant, fake_charger: FakeWattpilot
 ) -> None:
