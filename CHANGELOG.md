@@ -6,6 +6,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0b1] - 2026-12-15
+
+The first candidate for 0.4.0, with many fixes: the ID-chip energy sensors
+of a Wattpilot Home on firmware 43.5 keep their history, a firmware update
+that worked is no longer sometimes reported as failed, and unusual data
+from the charger no longer ends the connection. Requires Home Assistant
+2026.9.0 or newer. Entity IDs stay the same.
+
+If you use templates or automations, read the three entries marked
+**Breaking** first. They concern **Charging power**, **Wi-Fi connection**
+and **Lock feedback**.
+
 ### Changed
 
 - **Breaking:** **Charging power** no longer carries the voltage, current,
@@ -19,6 +31,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   IDs may differ, above all on a charger set up before 0.3.0; each entity's
   settings show its ID. The `TotalPower` attribute is gone too: it was the
   same value as the sensor's state, so read the state instead.
+- **Breaking:** The **Wi-Fi connection** sensor no longer shows the hardware
+  address of the Wi-Fi access point. Home Assistant kept it in its history,
+  and such an address can reveal where the charger is. An automation that
+  read its `bssid` attribute needs another source.
+- **Breaking:** **Lock feedback** shows its own states: `No Problem`,
+  `Lock Problem` and `Unlock Problem`. It used those of the cable unlock
+  status, so a problem locking the cable read `Unlocked`. Automations that
+  check the old states need the new ones.
 - Setting up or reloading the charger is a little faster: the integration
   reads its description of the charger's settings once per Home Assistant
   start instead of every time.
@@ -30,10 +50,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   connection, with the line it failed at.
 - A charger that accepts the connection but never completes it is retried
   ever more slowly, as one that does not answer at all already was.
-- The **Wi-Fi connection** sensor no longer shows the hardware address of
-  the Wi-Fi access point. Home Assistant kept it in its history, and such an
-  address can reveal where the charger is. An automation that read its
-  `bssid` attribute needs another source.
 
 ### Fixed
 
@@ -102,17 +118,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   offered as an update.
 - Text the charger sends with a refusal is shortened to one line and has
   long numbers masked before it reaches the log or a repair notice.
-- A connection that drops while the integration signs in to the charger is
-  retried as usual, without a warning about a skipped message in the log.
 - The integration connects to the charger directly when Home Assistant has a
   proxy set, for example through `HTTP_PROXY`. It sent the connection through
   that proxy, which usually cannot reach a device on your local network.
 - A broken character in a text from the charger is shown as "?". Home
   Assistant could not write a state that held one.
-- **Lock feedback** shows its own states: `No Problem`, `Lock Problem` and
-  `Unlock Problem`. It used those of the cable unlock status, so a problem
-  locking the cable read `Unlocked`. Automations that check the old states
-  need the new ones.
 
 ## [0.3.0] - 2026-10-21
 
@@ -810,7 +820,8 @@ former builds on.
 - `trx` starts at its real value: `null` is that property's "no
   transaction", not the absence of a value.
 
-[Unreleased]: https://github.com/Varitras/ha-wattpilot/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Varitras/ha-wattpilot/compare/v0.4.0b1...HEAD
+[0.4.0b1]: https://github.com/Varitras/ha-wattpilot/compare/v0.3.0...v0.4.0b1
 [0.3.0]: https://github.com/Varitras/ha-wattpilot/compare/v0.2.0...v0.3.0
 [0.3.0b2]: https://github.com/Varitras/ha-wattpilot/compare/v0.3.0b1...v0.3.0b2
 [0.3.0b1]: https://github.com/Varitras/ha-wattpilot/compare/v0.2.0...v0.3.0b1

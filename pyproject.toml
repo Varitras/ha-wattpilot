@@ -4,7 +4,7 @@ name = "ha-wattpilot"
 # version Home Assistant and HACS actually read; a guard enforces it. This
 # file is tooling config, but two version numbers with no rule between them
 # drift, and the release gate only ever compared the tag to the manifest.
-version = "0.3.0"
+version = "0.4.0b1"
 description = "Home Assistant integration for Fronius Wattpilot EV chargers"
 readme = "README.md"
 license = "MIT"
