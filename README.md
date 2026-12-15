@@ -283,15 +283,15 @@ charger's readings are in, together with those readings.
 | **Some entities are missing** | They are either firmware- or variant-gated (not offered by your charger), or disabled by default. Check the disabled entities on the device page. |
 
 For a bug report, attach the entry's **Download diagnostics** output. It is
-redacted before it reaches you: serial number, host names, the device name
-the entry stores, passwords, cloud
-API tokens, MAC addresses, Wi-Fi SSIDs, ID-chip names, the log of
-neighbouring networks and free-text fields such as a load group name, a
-Wi-Fi error message, the last cloud error or a Wattpilot Flex's OCPP
-fallback card and tariff text are dropped or replaced, and so is any
-field named `key`, `password` or `pass` at any depth. MAC addresses written
-with colons or hyphens, IP addresses and the serial number are also
-replaced inside other text. Still look over the file before posting it.
+redacted before it reaches you: serial number, host names, the device name the
+entry stores, passwords, cloud API tokens, MAC addresses, Wi-Fi SSIDs, ID-chip
+names, the last ID chip read, the load balancing members, the log of
+neighbouring networks and free-text fields such as a load group name, a Wi-Fi
+error message, the last cloud error or a Wattpilot Flex's OCPP fallback card
+and tariff text are dropped or replaced, and so is any field named `key`,
+`password` or `pass` at any depth. MAC addresses written with colons or
+hyphens, IP addresses and the serial number are also replaced inside other
+text. Still look over the file before posting it.
 
 The log is masked as far as this integration reaches: its own messages and
 Home Assistant's messages about setting up the entry show only the last two
