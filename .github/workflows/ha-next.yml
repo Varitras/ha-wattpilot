@@ -87,7 +87,7 @@ jobs:
         run: |
           if [[ "$HARNESS" == true ]]; then
             # Named with its version: pip does not pick a beta by itself.
-            pip install --group dev "pytest-homeassistant==$HOMEASSISTANT"
+            pip install --group dev "pytest-homeassistant[bluetooth]==$HOMEASSISTANT"
           else
             mapfile -t requirements < <(jq -r '.requirements[]' custom_components/wattpilot/manifest.json)
             pip install "homeassistant==$HOMEASSISTANT" "${requirements[@]}"

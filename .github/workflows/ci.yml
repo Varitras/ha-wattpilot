@@ -48,10 +48,13 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install the declared minimum Home Assistant
+        # The old plugin patches a habluetooth function at startup without
+        # pinning it; 10.0 dropped that function.
         run: |
           pip install --group tools \
             "homeassistant==2026.9.0" \
-            "pytest-homeassistant-custom-component==0.13.363"
+            "pytest-homeassistant-custom-component==0.13.363" \
+            "habluetooth<10"
       - name: Run the test suite against it
         run: python3 -m pytest
 
