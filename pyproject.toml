@@ -15,8 +15,9 @@ requires-python = ">=3.14.2"
 # must not share an environment with the one it replaced, which the declared
 # minimum still needs: CI installs that one beside `tools`.
 # The floor keeps pip from falling back to an unrelated package of that name
-# from 2020.
-dev = [{ include-group = "tools" }, "pytest-homeassistant>=2026.11"]
+# from 2020. The bluetooth extra pins the Bluetooth stack the plugin patches
+# at startup: left open, habluetooth 10.0 made every test error in setup.
+dev = [{ include-group = "tools" }, "pytest-homeassistant[bluetooth]>=2026.11"]
 tools = [
     # What manifest.json declares. Home Assistant installs these from the
     # manifest in a real installation; the test environment has to ask for
