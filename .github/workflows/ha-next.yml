@@ -3,8 +3,8 @@ name: Next Home Assistant
 # CI tests the newest final Home Assistant. This takes the newest release on
 # PyPI, beta included -- while a beta is out, one release ahead -- so
 # whatever it removes or newly reports as deprecated turns up while there is
-# time to change it. Weekly and by hand, and on a pull request
-# that changes the check or what it installs. Red here means that release,
+# time to change it. Weekly and by hand, and on a pull request or a push to
+# main that changes the check or what it installs. Red here means that release,
 # not this branch: it is a warning, not a merge gate. In a public repository
 # GitHub disables a schedule after 60 days without activity; re-enable it in
 # the Actions tab.
@@ -19,8 +19,9 @@ on:
         description: Plant a deprecation report; the run must end red
         type: boolean
         default: false
-  pull_request:
-    paths:
+  push:
+    branches: [main]
+    paths: &what_decides_the_run
       - .github/workflows/ha-next.yml
       - scripts/import_check.py
       - tests/__init__.py
@@ -29,6 +30,8 @@ on:
       - tests/ha_helpers.py
       - pyproject.toml
       - custom_components/wattpilot/manifest.json
+  pull_request:
+    paths: *what_decides_the_run
 
 permissions:
   contents: read
@@ -116,11 +119,13 @@ jobs:
         env:
           HOMEASSISTANT: ${{ steps.versions.outputs.homeassistant }}
           FINAL: ${{ steps.versions.outputs.final }}
+          PROVE_RED: ${{ inputs.prove_red || false }}
         # Red for a final release: a test plugin that stopped coming would
         # otherwise leave this run green on an ever older Home Assistant.
+        # Red for a requested proof as well: the planted report did not run.
         run: |
           message="No test plugin for Home Assistant $HOMEASSISTANT: only the import check ran"
-          if [[ "$FINAL" == true ]]; then
+          if [[ "$FINAL" == true || "$PROVE_RED" == true ]]; then
             echo "::error::$message"
             exit 1
           fi
