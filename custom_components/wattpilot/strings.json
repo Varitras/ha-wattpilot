@@ -4,19 +4,19 @@
     "step": {
       "user": {
         "description": "Connect to the Wattpilot on your local network. The password is the one used in the Wattpilot.Solar app.",
-        "data": {"host": "Host", "password": "Password"}
+        "data": {"host": "[%key:common::config_flow::data::host%]", "password": "[%key:common::config_flow::data::password%]"}
       },
       "zeroconf_confirm": {
         "description": "The charger was found on your network at {host}. Enter the password used in the Wattpilot.Solar app.",
-        "data": {"password": "Password"}
+        "data": {"password": "[%key:common::config_flow::data::password%]"}
       },
       "reauth_confirm": {
         "description": "The charger rejected the stored password. Enter the current one.",
-        "data": {"password": "Password"}
+        "data": {"password": "[%key:common::config_flow::data::password%]"}
       },
       "reconfigure": {
         "description": "Update the charger's network address.",
-        "data": {"host": "Host", "password": "Password"}
+        "data": {"host": "[%key:common::config_flow::data::host%]", "password": "[%key:common::config_flow::data::password%]"}
       }
     },
     "error": {

@@ -47,30 +47,28 @@ def test_every_translation_key_has_a_name() -> None:
     assert not missing, f"translation keys without names: {sorted(set(missing))}"
 
 
-REFERENCE = re.compile(r"\[%key:component::wattpilot::(.+)%\]")
+REFERENCE = re.compile(r"\[%key:(.+)%\]")
+# Home Assistant's own shared texts, which strings.json refers to.
+SHARED_TEXTS = {
+    "common::config_flow::data::host": "Host",
+    "common::config_flow::data::password": "Password",
+}
 
 
-def _resolved(tree: object, strings: dict) -> object:
+def _resolved(tree: object) -> object:
     """Return strings.json with every reference replaced by its text."""
     if isinstance(tree, dict):
-        return {key: _resolved(value, strings) for key, value in tree.items()}
+        return {key: _resolved(value) for key, value in tree.items()}
     match = REFERENCE.fullmatch(tree) if isinstance(tree, str) else None
-    if match is None:
-        return tree
-    target: object = strings
-    for part in match[1].split("::"):
-        assert isinstance(target, dict)
-        target = target[part]
-    return target
+    return tree if match is None else SHARED_TEXTS[match[1]]
 
 
 def test_en_is_strings_with_the_references_resolved() -> None:
     """Home Assistant shows en.json as it stands: a reference left in there
     would be shown to the user."""
-    strings = load("strings.json")
     english = load("translations/en.json")
 
-    assert english == _resolved(strings, strings)
+    assert english == _resolved(load("strings.json"))
     assert "[%key" not in json.dumps(english)
 
 
