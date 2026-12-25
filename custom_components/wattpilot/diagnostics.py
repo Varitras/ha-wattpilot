@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_NAME
 
-from .redaction import sanitize_snapshot
+from .redaction import known_serials, sanitize_snapshot, scrub
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -38,13 +38,14 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Return redacted diagnostics for the config entry."""
     hub = entry.runtime_data
+    device = {
+        "model": hub.charger.model,
+        "variant": hub.variant,
+        "firmware": hub.firmware,
+        "connected": hub.available,
+    }
     return {
         "entry": async_redact_data(dict(entry.data), TO_REDACT),
-        "device": {
-            "model": hub.charger.model,
-            "variant": hub.variant,
-            "firmware": hub.firmware,
-            "connected": hub.available,
-        },
+        "device": scrub(device, *known_serials(hub.properties, hub.serial)),
         "properties": sanitize_snapshot(hub.properties, hub.serial),
     }

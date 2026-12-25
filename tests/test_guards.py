@@ -1202,7 +1202,7 @@ def test_complexity_ratchet() -> None:
     # populated by scripts/complexity_snapshot.py
     complexity_table: dict[str, int] = {
         "descriptions.py::firmware_supported": 7,
-        "redaction.py::scrub": 8,
+        "redaction.py::scrub": 7,
         # 7 since the `ts` rule: one more branch in what is
         # a dispatch table written as code, not added logic.
         "redaction.py::sanitize_property": 6,
