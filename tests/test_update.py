@@ -101,6 +101,46 @@ async def test_unordered_version_list_display_and_install_agree(
     assert fake_charger.install_calls == ["43.0"]
 
 
+@pytest.mark.parametrize(
+    ("installed", "offered", "state"),
+    [
+        ("44.0-rc1-4-g065980e095", "44.0-rc1-4", "off"),
+        ("44.0-rc1-4-g065980e095", "43.5", "off"),
+        ("44.0-rc1-4-g065980e095", "44.0", "on"),
+        ("44.0-rc1-4-g065980e095", "44.0-rc2", "on"),
+        ("43.5", "44.0-rc1-4", "on"),
+        ("43.5", "43.5", "off"),
+        # Not a version: Home Assistant's own answer stands.
+        ("43.5", "unnamed build", "on"),
+    ],
+)
+async def test_a_release_candidate_is_no_update_to_itself(
+    hass: HomeAssistant,
+    fake_charger: FakeWattpilot,
+    installed: str,
+    offered: str,
+    state: str,
+) -> None:
+    """The installed release candidate carries a build hash the offered name
+    lacks. The two could not be compared, which counts as an update."""
+    fake_charger._properties["fwv"] = installed
+    fake_charger._properties["onv"] = offered
+    entity = await make_update(hass, fake_charger)
+    assert entity.state == state
+
+
+async def test_a_release_candidate_is_offered_and_installed_by_its_own_name(
+    hass: HomeAssistant, fake_charger: FakeWattpilot
+) -> None:
+    offered = "44.0-rc1-4-g065980e095"
+    fake_charger._properties["fwv"] = "43.4"
+    fake_charger._properties["onv"] = ["43.5", offered]
+    entity = await make_update(hass, fake_charger)
+    assert entity.latest_version == offered
+    await entity.async_install(version=None, backup=False)
+    assert fake_charger.install_calls == [offered]
+
+
 async def test_install_calls_hub(
     hass: HomeAssistant, fake_charger: FakeWattpilot
 ) -> None:
