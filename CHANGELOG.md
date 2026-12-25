@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- On test firmware, a so-called release candidate such as 44.0-rc1, six
+  entities were missing: **Battery boost**, **Battery boost type**, **Boost
+  discharges battery until**, **Discharge PV battery**, **PV surplus
+  discharges battery until** and **Button current change lock**. The
+  firmware update also stayed on offer after it had been installed.
+
 ## [0.4.0b1] - 2026-12-15
 
 The first beta of 0.4.0, with many fixes. The ID-chip energy sensors of a
