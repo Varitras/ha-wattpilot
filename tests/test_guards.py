@@ -1303,6 +1303,54 @@ def test_the_release_guard_can_actually_fail(broken: str) -> None:
     assert _release_problems(workflow.replace(ANCESTRY_CHECK, broken)) != []
 
 
+NEXT_WORKFLOW = CI_WORKFLOW.parent / "ha-next.yml"
+
+
+def _next_workflow() -> dict[Any, Any]:
+    return yaml.safe_load(NEXT_WORKFLOW.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize(
+    ("final", "prove_red", "exit_code"),
+    [
+        ("false", "false", 0),
+        ("true", "false", 1),
+        ("false", "true", 1),
+        ("true", "true", 1),
+    ],
+)
+def test_the_next_run_is_red_when_it_could_not_do_what_was_asked(
+    final: str, prove_red: str, exit_code: int
+) -> None:
+    """
+    Without a test plugin the planted report is never run, and a proof that
+    the run can go red ended green.
+    """
+    steps = _next_workflow()["jobs"]["next"]["steps"]
+    step = next(step for step in steps if step.get("name") == "Say what did not run")
+    given = {"HOMEASSISTANT": "2099.1.0", "FINAL": final, "PROVE_RED": prove_red}
+    assert set(step["env"]) == set(given)
+
+    result = subprocess.run(  # noqa: S603 -- the workflow's own step
+        ["/bin/bash", "-e", "-c", step["run"]],
+        env=given,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == exit_code, result.stdout + result.stderr
+
+
+def test_the_next_run_also_starts_on_a_direct_push_to_main() -> None:
+    """A change that reached main without a pull request waited a week."""
+    # YAML 1.1 reads the key "on" as a boolean.
+    triggers = _next_workflow()[True]
+
+    assert triggers["push"]["branches"] == ["main"]
+    assert triggers["push"]["paths"] == triggers["pull_request"]["paths"]
+
+
 def test_ci_runs_the_same_gates_as_check_sh() -> None:
     """CI and the local script must not drift. Fix: CI calls check.sh."""
     workflow = CI_WORKFLOW.read_text(encoding="utf-8")
@@ -1522,6 +1570,12 @@ GUARD_INDEX: dict[str, dict[str, str]] = {
         "test_the_log_check_outlasts_home_assistant": (
             "the log check also reads what HA logs while it stops"
         ),
+        "test_the_next_run_is_red_when_it_could_not_do_what_was_asked": (
+            "the run against the next Home Assistant never ends green unproven"
+        ),
+        "test_the_next_run_also_starts_on_a_direct_push_to_main": (
+            "pull request and push to main start it for the same files"
+        ),
         "test_a_release_is_only_cut_from_main": (
             "a tag that is not on main publishes nothing"
         ),
@@ -1588,6 +1642,9 @@ GUARD_INDEX: dict[str, dict[str, str]] = {
     "test_deprecations.py": {
         "test_the_deprecation_check_recognises_home_assistants_reports": (
             "the check still reads every wording Home Assistant reports in"
+        ),
+        "test_the_deprecation_check_recognises_what_home_assistant_logs_itself": (
+            "warnings that only end in whom to tell; not a dev copy's or another's"
         ),
         "test_the_deprecation_check_recognises_a_deprecated_entity_member": (
             "the wording that names our class; not a dev copy's or another's"
