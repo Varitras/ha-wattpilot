@@ -291,7 +291,7 @@ error message, the last cloud error or a Wattpilot Flex's OCPP fallback card
 and tariff text are dropped or replaced, and so is any field named `key`,
 `password` or `pass` at any depth. MAC addresses written with colons or
 hyphens, IP addresses and the serial number are also replaced inside other
-text. Still look over the file before posting it.
+text and in field names. Still look over the file before posting it.
 
 The log is masked as far as this integration reaches: its own messages and
 Home Assistant's messages about setting up the entry show only the last two
