@@ -204,19 +204,58 @@ def _field_replacement(key: str, value: Any) -> Any:  # noqa: ANN401 -- untyped 
     return _KEEP
 
 
+def _distinct(name: str, taken: set[str]) -> str:
+    """Return the name, numbered if taken: a second one would hide a value."""
+    candidate, number = name, 1
+    while candidate in taken:
+        number += 1
+        candidate = f"{name} #{number}"
+    return candidate
+
+
+def _field_names(
+    fields: Mapping[str, Any], serials: tuple[str | None, ...]
+) -> dict[str, str]:
+    """Map each field name to one without identifiers, keeping them distinct."""
+    names = {field: _scrub_text(field, serials) for field in fields}
+    taken = set(fields)
+    for field, name in names.items():
+        if name != field:
+            names[field] = _distinct(name, taken)
+            taken.add(names[field])
+    return names
+
+
+def _scrub_dict(
+    value: dict[str, Any], serials: tuple[str | None, ...]
+) -> dict[str, Any]:
+    names = _field_names(value, serials)
+    cleaned = {}
+    for key, item in value.items():
+        current = scrub(item, *serials)
+        replacement = _field_replacement(key, current)
+        cleaned[names[key]] = current if replacement is _KEEP else replacement
+    return cleaned
+
+
+def _is_serial(number: float, serials: tuple[str | None, ...]) -> bool:
+    """Return whether a number is a serial, which loses its leading zeros."""
+    if isinstance(number, bool) or not number.is_integer():
+        return False
+    # As text: a serial may hold letters, and one of zeros only equals none.
+    return str(abs(int(number))) in {s.lstrip("0") for s in serials if s}
+
+
 def scrub(value: Any, *serials: str | None) -> Any:  # noqa: ANN401 -- recurses over untyped JSON
     """Replace MACs, addresses, the serial and network fields in JSON values."""
     if isinstance(value, str):
         return _scrub_text(value, serials)
     if isinstance(value, dict):
-        cleaned = {k: scrub(v, *serials) for k, v in value.items()}
-        for key, current in cleaned.items():
-            replacement = _field_replacement(key, current)
-            if replacement is not _KEEP:
-                cleaned[key] = replacement
-        return cleaned
+        return _scrub_dict(value, serials)
     if isinstance(value, list):
         return [scrub(item, *serials) for item in value]
+    if isinstance(value, int | float) and _is_serial(value, serials):
+        return int(REPLACE["sse"])
     return value
 
 
@@ -238,18 +277,18 @@ def _stand_in(value: Any, replacement: Any) -> Any:  # noqa: ANN401 -- untyped J
     return replacement
 
 
-def _sanitized_card(index: int, card: Any) -> Any:  # noqa: ANN401 -- untyped JSON
+def _sanitized_card(index: int, card: Any, serials: tuple[str | None, ...]) -> Any:  # noqa: ANN401 -- untyped JSON
     """Return one ID chip with its identifiers removed."""
     if not isinstance(card, dict):
         return UNEXPECTED_SHAPE
     return {
         "name": _stand_in(card.get("name"), f"Card {index}"),
         "cardId": bool(card.get("cardId")),
-        "energy": card.get("energy", 0),
+        "energy": scrub(card.get("energy", 0), *serials),
     }
 
 
-def _sanitized_cards(value: Any) -> Any:  # noqa: ANN401 -- untyped JSON
+def _sanitized_cards(value: Any, *serials: str | None) -> Any:  # noqa: ANN401 -- untyped JSON
     # A card that is not a dict used to pass through as-is, which for a bare
     # string means the identifier itself survived. An unknown shape is
     # exactly the case we cannot judge, so it is dropped -- and so
@@ -257,7 +296,7 @@ def _sanitized_cards(value: Any) -> Any:  # noqa: ANN401 -- untyped JSON
     # diagnostics download.
     if not isinstance(value, list):
         return UNEXPECTED_SHAPE
-    return [_sanitized_card(i, card) for i, card in enumerate(value)]
+    return [_sanitized_card(i, card, serials) for i, card in enumerate(value)]
 
 
 _KEEP = object()
@@ -299,10 +338,10 @@ def sanitize_property(key: str, value: Any, *serials: str | None) -> Any:  # noq
     """
     Sanitize one charger property. Callers must skip DROP_KEYS first.
 
-    *serials* name the charger and are removed from any text that quotes them.
+    *serials* name the charger and are removed wherever it quotes them.
     """
     if key == "cards":
-        return _sanitized_cards(value)
+        return _sanitized_cards(value, *serials)
     if key == "cci":
         return _sanitized_companion(value, *serials)
     if key == "ts" and isinstance(value, str):
@@ -318,20 +357,25 @@ def sanitize_property(key: str, value: Any, *serials: str | None) -> Any:  # noq
     return scrub(value, *serials)
 
 
-def sanitize_snapshot(
-    snapshot: Mapping[str, Any], serial: str | None = None
-) -> dict[str, Any]:
+def known_serials(snapshot: Mapping[str, Any], serial: str | None) -> tuple[str, ...]:
     """
-    Return a property snapshot with identifying values dropped or replaced.
+    Return every serial the charger goes by: *serial* and the snapshot's `sse`.
 
-    The snapshot's own `sse` is removed from every text, and so is *serial*:
-    a delta or a later chunk of the full status has no `sse`, and a charger
+    A delta or a later chunk of the full status has no `sse`, and a charger
     may report another one than it signed in with.
     """
     known = (serial, snapshot.get("sse"))
-    serials = [text for text in known if isinstance(text, str)]
+    return tuple(str(value) for value in known if value)
+
+
+def sanitize_snapshot(
+    snapshot: Mapping[str, Any], serial: str | None = None
+) -> dict[str, Any]:
+    """Return a property snapshot with identifying values dropped or replaced."""
+    serials = known_serials(snapshot, serial)
+    names = _field_names(snapshot, serials)
     return {
-        key: sanitize_property(key, value, *serials)
+        names[key]: sanitize_property(key, value, *serials)
         for key, value in snapshot.items()
         if key not in DROP_KEYS
     }

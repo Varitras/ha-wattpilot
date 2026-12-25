@@ -49,6 +49,11 @@ class Desc(WattpilotDescriptionMixin):
         (None, ">=38.5", False),  # unknown firmware -> constrained entity off
         ("42.5", ">=", False),  # broken constraint -> off, never crash
         ("garbage", ">=38.5", False),
+        # A release candidate, as a Flex on 44.0-rc1 names its firmware: none
+        # of the entities that need some firmware were set up.
+        ("44.0-rc1-4-g065980e095", ">=41.7", True),
+        ("44.0-rc1-4-g065980e095", "<=40.7", False),
+        ("44.0-rc1-4-g065980e095", ">=44.0", False),
     ],
 )
 def test_firmware_supported(current, constraint, expected) -> None:

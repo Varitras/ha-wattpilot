@@ -243,6 +243,87 @@ async def test_the_serial_leaves_no_trace_whatever_the_status_says_it_is(
     assert "87654321" not in json.dumps(result)
 
 
+@pytest.mark.parametrize(
+    "properties",
+    [
+        {"newKey": {"91234567": "x"}},
+        {"newKey": [{"peer 91234567": {"n": 1}}]},
+        {"cci": {"91234567": "x"}},
+        {"charger_91234567": 1},
+        {"newKey": 91234567},
+        {"newKey": [{"n": 91234567.0}]},
+        {"cards": [{"name": "", "cardId": False, "energy": 91234567}]},
+        {"cards": [{"name": "", "cardId": False, "energy": "91234567"}]},
+        {"fwv": "43.5 (91234567)"},
+        {"newKey": -91234567},
+        {"sse": 87654321, "newKey": "charger 87654321"},
+        {"sse": "87654321", "fwv": "43.5 (87654321)"},
+    ],
+)
+async def test_the_serial_leaves_no_trace_outside_plain_text(
+    hass: HomeAssistant, fake_charger: FakeWattpilot, properties: dict[str, Any]
+) -> None:
+    """Only text values were searched: a field name, a number, the firmware
+    shown for the device and a chip's energy kept the serial."""
+    fake_charger.serial = "91234567"
+    fake_charger._properties.update(properties)
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=V2_LOCAL_DATA, version=2, unique_id="91234567"
+    )
+    assert await setup_entry(hass, entry, fake_charger)
+
+    exported = json.dumps(await async_get_config_entry_diagnostics(hass, entry))
+
+    assert "91234567" not in exported
+    assert "87654321" not in exported
+
+
+def test_an_address_used_as_a_field_name_is_replaced() -> None:
+    peers = {"10.1.2.3": 1, "AA:BB:CC:DD:EE:01": 2, "AA:BB:CC:DD:EE:02": 3}
+
+    sanitized = sanitize_snapshot({"peers": peers})["peers"]
+
+    exported = json.dumps(sanitized)
+    assert "10.1.2.3" not in exported
+    assert MAC_RE.search(exported) is None
+    assert sorted(sanitized.values()) == [1, 2, 3], "no entry may get lost"
+
+
+def test_a_replaced_field_name_never_takes_the_place_of_another() -> None:
+    kept = {"123456": 2, "123456 #0": 3, "123456 #2": 4}
+
+    peers = {"91234567": 1, **kept}
+    sanitized = sanitize_snapshot({"peers": peers}, serial="91234567")["peers"]
+
+    assert kept.items() <= sanitized.items()
+    assert sorted(sanitized.values()) == [1, 2, 3, 4]
+
+
+@pytest.mark.parametrize(
+    "serial",
+    ["00000000", "AB-1234", "²", "9" * 5000],
+    ids=["zeros", "letters", "superscript", "endless"],
+)
+def test_an_odd_serial_neither_breaks_the_download_nor_a_reading(serial: str) -> None:
+    """A serial of nothing but zeros turned every reading of 0 into a serial;
+    one with letters or thousands of digits must not end the download."""
+    readings = {"zero": 0, "current": 16, "endless": float("inf"), "power": 1.5}
+
+    sanitized = sanitize_snapshot({"sse": serial, "x": readings}, serial=serial)
+
+    assert sanitized["x"] == readings
+
+
+def test_a_number_that_is_not_the_serial_is_kept() -> None:
+    """A flag, a longer number and a fraction are readings. As a number, a
+    serial loses its leading zeros and is still the serial."""
+    readings = {"flag": True, "count": 1, "long": 1912345678, "part": 91.234567}
+
+    assert sanitize_snapshot({"x": readings}, serial="91234567") == {"x": readings}
+    assert sanitize_snapshot({"flag": True}, serial="1") == {"flag": True}
+    assert sanitize_snapshot({"n": 1234567}, serial="01234567") == {"n": 123456}
+
+
 def test_time_server_host_is_not_exposed() -> None:
     """`ts` is the configured NTP server. A public pool name is
     harmless, an internal hostname or private IP is not, and the redaction

@@ -47,8 +47,42 @@ def test_every_translation_key_has_a_name() -> None:
     assert not missing, f"translation keys without names: {sorted(set(missing))}"
 
 
-def test_en_is_identical_to_strings() -> None:
-    assert load("translations/en.json") == load("strings.json")
+REFERENCE = re.compile(r"\[%key:(.+)%\]")
+# Home Assistant's own shared texts, which strings.json refers to.
+SHARED_TEXTS = {
+    "common::config_flow::data::host": "Host",
+    "common::config_flow::data::password": "Password",
+}
+
+
+def _resolved(tree: object) -> object:
+    """Return strings.json with every reference replaced by its text."""
+    if isinstance(tree, dict):
+        return {key: _resolved(value) for key, value in tree.items()}
+    match = REFERENCE.fullmatch(tree) if isinstance(tree, str) else None
+    return tree if match is None else SHARED_TEXTS[match[1]]
+
+
+def test_en_is_strings_with_the_references_resolved() -> None:
+    """Home Assistant shows en.json as it stands: a reference left in there
+    would be shown to the user."""
+    english = load("translations/en.json")
+
+    assert english == _resolved(load("strings.json"))
+    assert "[%key" not in json.dumps(english)
+
+
+def test_no_setup_text_is_written_twice() -> None:
+    """Home Assistant's validation warns about a field text that repeats
+    another step's instead of referring to it."""
+    steps = load("strings.json")["config"]["step"]
+    seen: dict[tuple[str, str], list[str]] = {}
+    for step, content in steps.items():
+        for field, text in content.get("data", {}).items():
+            if not REFERENCE.fullmatch(text):
+                seen.setdefault((field, text), []).append(step)
+
+    assert {key: found for key, found in seen.items() if len(found) > 1} == {}
 
 
 def _keys(tree: dict, prefix: str = "") -> set[str]:

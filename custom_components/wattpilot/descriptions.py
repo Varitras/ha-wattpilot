@@ -34,10 +34,13 @@ from homeassistant.components.switch import SwitchEntityDescription
 from homeassistant.components.time import TimeEntityDescription
 from homeassistant.components.update import UpdateDeviceClass, UpdateEntityDescription
 from homeassistant.const import EntityCategory
-from packaging.version import InvalidVersion, Version
+
+from .firmware import parse_firmware
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
+
+    from packaging.version import Version
 
 # Charger hardware variants, as the device reports them in "var". The value
 # is compared as a string: the constraints below are written as text, the
@@ -88,17 +91,14 @@ def firmware_supported(current: str | None, constraint: str | None) -> bool:
     """
     if constraint is None:
         return True
-    if current is None:
-        return False
     matched_operator = next(
         (op for op in _PREFIX_ORDER if constraint.startswith(op)), None
     )
     if matched_operator is None:
         return False
-    try:
-        current_version = Version(current)
-        wanted = Version(constraint[len(matched_operator) :])
-    except InvalidVersion:
+    current_version = parse_firmware(current)
+    wanted = parse_firmware(constraint[len(matched_operator) :])
+    if current_version is None or wanted is None:
         return False
     return _COMPARATORS[matched_operator](current_version, wanted)
 

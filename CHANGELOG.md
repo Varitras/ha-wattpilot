@@ -6,6 +6,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- With test firmware, a so-called release candidate such as 44.0-rc1, six
+  entities could be missing: **Battery boost**, **Battery boost type**,
+  **Boost discharges battery until**, **Discharge PV battery**, **PV surplus
+  discharges battery until** and **Button current change lock**. The
+  firmware update also stayed on offer after it had been installed.
+- The action `update.install` without a version could install the same
+  firmware again, or an older one. It now stops with a message when there is
+  no newer firmware. To go back on purpose, name the version.
+- The diagnostics download could still contain the serial number as a field
+  name, as a number, in the firmware version or in the energy of an ID chip,
+  and IP or MAC addresses as field names. They are now replaced there too.
+
 ## [0.4.0b1] - 2026-12-15
 
 The first beta of 0.4.0, with many fixes. The ID-chip energy sensors of a

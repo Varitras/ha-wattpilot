@@ -8,7 +8,6 @@ from homeassistant.components.update import UpdateEntity, UpdateEntityFeature
 from homeassistant.core import callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from packaging.version import InvalidVersion, Version
 
 from .const import DOMAIN, signal_property
 from .descriptions import (
@@ -17,6 +16,7 @@ from .descriptions import (
     filter_supported,
 )
 from .entity import WattpilotEntity
+from .firmware import parse_firmware
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -58,14 +58,13 @@ def _newest_version(raw_versions: list[str]) -> str | None:
     parse, the first raw entry is returned so an update still surfaces
     instead of silently vanishing.
     """
-    ranked: list[tuple[str, Version]] = []
-    for raw in raw_versions:
-        try:
-            ranked.append((raw, Version(raw)))
-        except InvalidVersion:
-            continue
+    ranked = [
+        (version, raw)
+        for raw in raw_versions
+        if (version := parse_firmware(raw)) is not None
+    ]
     if ranked:
-        return max(ranked, key=lambda entry: entry[1])[0]
+        return max(ranked, key=lambda entry: entry[0])[1]
     return raw_versions[0] if raw_versions else None
 
 
@@ -118,6 +117,20 @@ class WattpilotUpdate(WattpilotEntity, UpdateEntity):
             _newest_version(raw_versions) or self._attr_installed_version
         )
 
+    def version_is_newer(self, latest_version: str, installed_version: str) -> bool:
+        """Compare as versions: Home Assistant cannot read a build hash."""
+        latest = parse_firmware(latest_version)
+        installed = parse_firmware(installed_version)
+        if latest is None or installed is None:
+            return latest_version != installed_version
+        return latest > installed
+
+    def _is_newer_than_installed(self, version: str | None) -> bool:
+        """Return whether installing a version would be an update."""
+        if version is None or self.installed_version is None:
+            return True  # nothing to compare with
+        return self.version_is_newer(version, self.installed_version)
+
     async def async_install(
         self,
         version: str | None,
@@ -125,6 +138,7 @@ class WattpilotUpdate(WattpilotEntity, UpdateEntity):
         **_kwargs: Any,  # noqa: ANN401 -- HA's UpdateEntity base signature requires **kwargs: Any
     ) -> None:
         """Install an offered version, defaulting to the displayed latest."""
+        take_latest = version is None
         if version is None:
             version = self.latest_version
         # The latest falls back to the installed version when nothing is
@@ -134,5 +148,12 @@ class WattpilotUpdate(WattpilotEntity, UpdateEntity):
                 translation_domain=DOMAIN,
                 translation_key="firmware_not_offered",
                 translation_placeholders={"version": str(version)},
+            )
+        # Home Assistant refuses only a name equal to the installed one.
+        if take_latest and not self._is_newer_than_installed(version):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="firmware_not_newer",
+                translation_placeholders={"version": str(self.installed_version)},
             )
         await self._hub.async_install_firmware(version)
