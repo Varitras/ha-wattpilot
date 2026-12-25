@@ -13,6 +13,8 @@ from custom_components.wattpilot.descriptions import (
 )
 from custom_components.wattpilot.hub import WattpilotHub
 
+from .ha_helpers import add_to_platform
+
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
@@ -32,9 +34,7 @@ async def make_binary_sensor(
     await hub.async_connect()
     hub.start_dispatch()
     entity = WattpilotBinarySensor(hub, ENTRY_ID, by_uid(uid))
-    entity.hass = hass
-    entity.entity_id = f"binary_sensor.test_{uid}"
-    await entity.async_added_to_hass()
+    await add_to_platform(hass, entity, f"binary_sensor.test_{uid}")
     return entity
 
 

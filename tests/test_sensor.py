@@ -22,6 +22,7 @@ from custom_components.wattpilot.hub import WattpilotHub
 from custom_components.wattpilot.readings import describe_shape
 from custom_components.wattpilot.sensor import WattpilotSensor
 
+from .ha_helpers import add_to_platform
 from .parity import assert_platform_parity
 
 if TYPE_CHECKING:
@@ -94,9 +95,7 @@ async def make_sensor(
     # The class setup picks, so a special sensor is tested as it runs.
     description = by_uid(uid)
     sensor = sensor_platform._sensor_class(description)(hub, ENTRY_ID, description)
-    sensor.hass = hass
-    sensor.entity_id = f"sensor.test_{uid}"
-    await sensor.async_added_to_hass()
+    await add_to_platform(hass, sensor, f"sensor.test_{uid}")
     return sensor
 
 
@@ -934,9 +933,7 @@ async def test_only_a_price_companion_becomes_the_prices_attribute(
     hub = WattpilotHub(hass, ENTRY_ID, fake_charger)  # type: ignore[arg-type]
     await hub.async_connect()
     sensor = WattpilotSensor(hub, ENTRY_ID, by_uid("cdi"))
-    sensor.hass = hass
-    sensor.entity_id = "sensor.test_cdi_plain"
-    await sensor.async_added_to_hass()
+    await add_to_platform(hass, sensor, "sensor.test_cdi_plain")
     assert "prices" not in (sensor.extra_state_attributes or {})
 
 

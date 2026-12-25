@@ -18,6 +18,8 @@ from custom_components.wattpilot.descriptions import WattpilotDescriptionMixin
 from custom_components.wattpilot.entity import WattpilotEntity
 from custom_components.wattpilot.hub import WattpilotHub
 
+from .ha_helpers import add_to_platform
+
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
@@ -47,9 +49,7 @@ async def make_added_entity(
     await hub.async_connect()
     hub.start_dispatch()
     entity = RecordingEntity(hub, ENTRY_ID, Desc(key="amp_entity", charger_key="amp"))
-    entity.hass = hass
-    entity.entity_id = "sensor.test_amp"
-    await entity.async_added_to_hass()
+    await add_to_platform(hass, entity, "sensor.test_amp")
     return entity
 
 
@@ -106,9 +106,7 @@ async def test_write_only_description_ignores_property(
         ENTRY_ID,
         Desc(key="rst_entity", charger_key="amp", requires_property=False),
     )
-    entity.hass = hass
-    entity.entity_id = "button.test_rst"
-    await entity.async_added_to_hass()
+    await add_to_platform(hass, entity, "button.test_rst")
     assert entity.applied == []
     async_dispatcher_send(hass, signal_property(ENTRY_ID, "amp"), 99)
     await hass.async_block_till_done()

@@ -15,6 +15,7 @@ from custom_components.wattpilot.descriptions import (
 from custom_components.wattpilot.hub import WattpilotHub
 from custom_components.wattpilot.select import WattpilotSelect
 
+from .ha_helpers import add_to_platform
 from .parity import assert_platform_parity
 
 if TYPE_CHECKING:
@@ -36,9 +37,7 @@ async def make_select(
     await hub.async_connect()
     hub.start_dispatch()  # required: pushes route through the hub's dispatch
     select = WattpilotSelect(hub, ENTRY_ID, by_uid(uid))
-    select.hass = hass
-    select.entity_id = f"select.test_{uid}"
-    await select.async_added_to_hass()
+    await add_to_platform(hass, select, f"select.test_{uid}")
     return select
 
 

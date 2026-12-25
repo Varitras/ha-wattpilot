@@ -8,6 +8,7 @@ from custom_components.wattpilot.button import WattpilotButton
 from custom_components.wattpilot.descriptions import BUTTON_DESCRIPTIONS
 from custom_components.wattpilot.hub import WattpilotHub
 
+from .ha_helpers import add_to_platform
 from .parity import assert_platform_parity
 
 if TYPE_CHECKING:
@@ -29,9 +30,7 @@ async def make_button(
     await hub.async_connect()
     hub.start_dispatch()  # required: pushes route through the hub's dispatch
     button = WattpilotButton(hub, ENTRY_ID, by_uid(uid))
-    button.hass = hass
-    button.entity_id = f"button.test_{uid}"
-    await button.async_added_to_hass()
+    await add_to_platform(hass, button, f"button.test_{uid}")
     return button
 
 

@@ -12,6 +12,7 @@ from custom_components.wattpilot.descriptions import NUMBER_DESCRIPTIONS
 from custom_components.wattpilot.hub import WattpilotHub
 from custom_components.wattpilot.number import WattpilotNumber
 
+from .ha_helpers import add_to_platform
 from .parity import assert_platform_parity
 
 if TYPE_CHECKING:
@@ -33,9 +34,7 @@ async def make_number(
     await hub.async_connect()
     hub.start_dispatch()  # required: pushes route through the hub's dispatch
     number = WattpilotNumber(hub, ENTRY_ID, by_uid(uid))
-    number.hass = hass
-    number.entity_id = f"number.test_{uid}"
-    await number.async_added_to_hass()
+    await add_to_platform(hass, number, f"number.test_{uid}")
     return number
 
 

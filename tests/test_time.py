@@ -9,6 +9,7 @@ from custom_components.wattpilot.descriptions import TIME_DESCRIPTIONS
 from custom_components.wattpilot.hub import WattpilotHub
 from custom_components.wattpilot.time import WattpilotTime
 
+from .ha_helpers import add_to_platform
 from .parity import assert_platform_parity
 
 if TYPE_CHECKING:
@@ -24,9 +25,7 @@ async def make_time(hass: HomeAssistant, charger: FakeWattpilot) -> WattpilotTim
     await hub.async_connect()
     hub.start_dispatch()  # required: pushes route through the hub's dispatch
     entity = WattpilotTime(hub, ENTRY_ID, TIME_DESCRIPTIONS[0])
-    entity.hass = hass
-    entity.entity_id = "time.test_ftt"
-    await entity.async_added_to_hass()
+    await add_to_platform(hass, entity, "time.test_ftt")
     return entity
 
 
