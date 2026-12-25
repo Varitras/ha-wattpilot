@@ -204,16 +204,25 @@ def _field_replacement(key: str, value: Any) -> Any:  # noqa: ANN401 -- untyped 
     return _KEEP
 
 
+def _distinct(name: str, taken: set[str]) -> str:
+    """Return the name, numbered if taken: a second one would hide a value."""
+    candidate, number = name, 1
+    while candidate in taken:
+        number += 1
+        candidate = f"{name} #{number}"
+    return candidate
+
+
 def _field_names(
     fields: Mapping[str, Any], serials: tuple[str | None, ...]
 ) -> dict[str, str]:
     """Map each field name to one without identifiers, keeping them distinct."""
-    names: dict[str, str] = {}
-    for field in fields:
-        name = _scrub_text(field, serials)
-        if name != field and (name in fields or name in names.values()):
-            name = f"{name} #{len(names)}"
-        names[field] = name
+    names = {field: _scrub_text(field, serials) for field in fields}
+    taken = set(fields)
+    for field, name in names.items():
+        if name != field:
+            names[field] = _distinct(name, taken)
+            taken.add(names[field])
     return names
 
 
@@ -231,9 +240,10 @@ def _scrub_dict(
 
 def _is_serial(number: float, serials: tuple[str | None, ...]) -> bool:
     """Return whether a number is a serial, which loses its leading zeros."""
-    if isinstance(number, bool):
+    if isinstance(number, bool) or not number.is_integer():
         return False
-    return any(s.isdecimal() and int(s) == number for s in serials if s)
+    # As text: a serial may hold letters, and one of zeros only equals none.
+    return str(abs(int(number))) in {s.lstrip("0") for s in serials if s}
 
 
 def scrub(value: Any, *serials: str | None) -> Any:  # noqa: ANN401 -- recurses over untyped JSON

@@ -13,9 +13,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   discharges battery until**, **Discharge PV battery**, **PV surplus
   discharges battery until** and **Button current change lock**. The
   firmware update also stayed on offer after it had been installed.
-- The diagnostics download now removes the serial number also where it is
-  not part of a text: from field names, numbers, the firmware version and
-  the energy of an ID chip.
+- The diagnostics download could still contain the serial number as a field
+  name, as a number, in the firmware version or in the energy of an ID chip,
+  and IP or MAC addresses as field names. They are now replaced there too.
 
 ## [0.4.0b1] - 2026-12-15
 
