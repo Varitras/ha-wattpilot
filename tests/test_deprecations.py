@@ -124,8 +124,7 @@ def _helpers(hass: HomeAssistant) -> dict[str, object]:
 
 
 # Every wording Home Assistant's report helpers use, each from the place
-# that makes it ours. Each probe is caught by one rule only: a probe two
-# rules catch leaves one of them untested.
+# that makes it ours.
 REPORT_PROBES = {
     "misuse, from the integration": (
         CALLER_FILE,

@@ -5,13 +5,10 @@ Home Assistant reports a deprecated call by logging a warning and carrying
 on, so a suite stays green on code that the release named in the warning
 breaks for every user at once. The static list in test_guards.py only knows
 the calls someone already entered; this catches every wording of Home
-Assistant's report helpers, helpers.frame and helpers.deprecation
-(test_deprecations.py produces each from Home Assistant itself), on the
-paths the tests run.
-
-Not yet: the warnings other parts of Home Assistant log themselves and end
-with "please report it to the custom integration author" (an entity without
-a platform, an impossible state class, a duplicate unique ID).
+Assistant's report helpers, helpers.frame and helpers.deprecation, and the
+warnings other parts of it log themselves and end in whom to tell, such as
+for an entity without a platform. test_deprecations.py produces them from
+Home Assistant itself. Only on the paths the tests run.
 """
 
 from __future__ import annotations
@@ -28,9 +25,8 @@ from pathlib import Path
 PACKAGE = Path(__file__).parents[1] / "custom_components" / "wattpilot"
 # Read from the manifest, not imported: importing the integration is what
 # this has to watch.
-INTEGRATION = json.loads((PACKAGE / "manifest.json").read_text(encoding="utf-8"))[
-    "domain"
-]
+_MANIFEST = json.loads((PACKAGE / "manifest.json").read_text(encoding="utf-8"))
+INTEGRATION = _MANIFEST["domain"]
 _OWN_LOGGER = f"custom_components.{INTEGRATION}"
 _DOMAIN = re.escape(INTEGRATION)
 # Home Assistant's own loggers: a deprecation report arrives on the logger
@@ -56,6 +52,19 @@ _REPORT = re.compile(
 # deprecated_substitute and get_deprecated name nobody; they log under the
 # module that used the old name, which is ours or someone else's.
 _RENAMED = re.compile(r"'[^']+' is deprecated\. Please rename ")
+# How loader.async_suggest_report_issue ends a warning: at our issue tracker
+# once the integration is loaded; before that at Home Assistant's own under
+# our label, at our author by name, or at an author only the class in the
+# message names.
+_TELL_US = re.compile(
+    rf"[^\n]* (?:please|otherwise) (?:"
+    rf"create a bug report at {re.escape(_MANIFEST['issue_tracker'])}(?!\S)"
+    rf"|create a bug report at \S+%22integration%3A\+{_DOMAIN}%22"
+    rf"|report it to the author of the '{_DOMAIN}' custom integration)"
+    rf"|[^\n]*custom_components\.{_DOMAIN}\.[^\n]* (?:please|otherwise) "
+    rf"report it to the custom integration author",
+    re.IGNORECASE,
+)
 
 
 def _within(name: str, parent: str) -> bool:
@@ -68,7 +77,7 @@ def is_report(record: logging.LogRecord) -> bool:
     if record.levelno < logging.WARNING:
         return False
     message = record.getMessage()
-    if _REPORT.match(message):
+    if _REPORT.match(message) or _TELL_US.match(message):
         return True
     return bool(_RENAMED.match(message)) and _within(record.name, _OWN_LOGGER)
 
