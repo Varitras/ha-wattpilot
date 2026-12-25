@@ -8,6 +8,7 @@ from custom_components.wattpilot.descriptions import SWITCH_DESCRIPTIONS
 from custom_components.wattpilot.hub import WattpilotHub
 from custom_components.wattpilot.switch import WattpilotSwitch
 
+from .ha_helpers import add_to_platform
 from .parity import assert_platform_parity
 
 if TYPE_CHECKING:
@@ -29,9 +30,7 @@ async def make_switch(
     await hub.async_connect()
     hub.start_dispatch()  # required: pushes route through the hub's dispatch
     switch = WattpilotSwitch(hub, ENTRY_ID, by_uid(uid))
-    switch.hass = hass
-    switch.entity_id = f"switch.test_{uid}"
-    await switch.async_added_to_hass()
+    await add_to_platform(hass, switch, f"switch.test_{uid}")
     return switch
 
 

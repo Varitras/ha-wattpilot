@@ -51,7 +51,9 @@ asyncio_default_fixture_loop_scope = "function"
 # pytest stops before it collects anything (Home Assistant 2026.11).
 addopts = ["-q", "-p", "no:respx"]
 # A hung test fails on its own instead of holding the run until CI gives up.
-timeout = 120
+# Below the 30 s of CPU time mutmut allows at least: a mutant that hangs a test
+# was cut off there and counted as never judged. The slowest test takes 2 s.
+timeout = 20
 # Ours only: a deprecation inside Home Assistant or a library is theirs to
 # fix, and would turn the suite red with no change here.
 filterwarnings = [

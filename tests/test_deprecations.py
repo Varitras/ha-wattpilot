@@ -15,6 +15,11 @@ from types import ModuleType, SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorStateClass,
+)
 from homeassistant.helpers import deprecation
 from homeassistant.helpers.deprecation import (
     DeprecatedConstant,
@@ -24,15 +29,18 @@ from homeassistant.helpers.deprecation import (
     deprecated_substitute,
     get_deprecated,
 )
+from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.frame import ReportBehavior, report_usage
+from homeassistant.loader import async_get_integration
 
 from scripts import import_check
 
 from . import conftest
 from .deprecations import INTEGRATION, REPORTS, assert_listening, import_every_module
+from .ha_helpers import MockConfigEntry, MockEntityPlatform
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Awaitable, Callable, Iterator
 
     from homeassistant.core import HomeAssistant
 
@@ -116,8 +124,7 @@ def _helpers(hass: HomeAssistant) -> dict[str, object]:
 
 
 # Every wording Home Assistant's report helpers use, each from the place
-# that makes it ours. Each probe is caught by one rule only: a probe two
-# rules catch leaves one of them untested.
+# that makes it ours.
 REPORT_PROBES = {
     "misuse, from the integration": (
         CALLER_FILE,
@@ -177,6 +184,70 @@ async def test_the_deprecation_check_recognises_home_assistants_reports(
     reported = [record.getMessage() for record in REPORTS.take()]
     assert len(reported) == 1, reported
     assert reported[0].startswith(opening), reported
+
+
+def _probe_entity(base: type[Entity], domain: str) -> Entity:
+    """An entity whose class lives in that integration."""
+    module = {"__module__": f"custom_components.{domain}.sensor"}
+    entity = type("Probe", (base,), module)()
+    entity.entity_id = "sensor.probe"
+    return entity
+
+
+async def _entity_without_a_platform(hass: HomeAssistant, domain: str) -> None:
+    entity = _probe_entity(Entity, domain)
+    entity.hass = hass
+    entity.async_write_ha_state()
+
+
+async def _impossible_state_class(hass: HomeAssistant, domain: str) -> None:
+    entity = _probe_entity(SensorEntity, domain)
+    entity._attr_device_class = SensorDeviceClass.ENERGY
+    entity._attr_state_class = SensorStateClass.MEASUREMENT
+    platform = MockEntityPlatform(hass, domain="sensor", platform_name=domain)
+    entity.add_to_platform_start(hass, platform, None)
+    await entity.add_to_platform_finish()
+
+
+async def _unique_id_already_in_use(hass: HomeAssistant, domain: str) -> None:
+    for unique_id in ("first", "second"):
+        entry = MockConfigEntry(domain=domain, unique_id=unique_id)
+        entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(entry, unique_id="first")
+
+
+# What Home Assistant logs outside its report helpers, ending in whom to
+# tell: these are as much a warning of a later break as the ones above.
+DIRECT_REPORTS: dict[str, Callable[[HomeAssistant, str], Awaitable[None]]] = {
+    "entity without a platform": _entity_without_a_platform,
+    "impossible state class": _impossible_state_class,
+    "unique ID already in use": _unique_id_already_in_use,
+}
+
+
+@pytest.mark.parametrize("report", DIRECT_REPORTS)
+@pytest.mark.parametrize("known", [True, False], ids=["loaded", "not_loaded"])
+@pytest.mark.parametrize("domain", [INTEGRATION, f"{INTEGRATION}_dev", "other"])
+async def test_the_deprecation_check_recognises_what_home_assistant_logs_itself(
+    hass: HomeAssistant,
+    caplog: pytest.LogCaptureFixture,
+    report: str,
+    known: bool,  # noqa: FBT001 -- a parameter of the case
+    domain: str,
+) -> None:
+    """
+    Home Assistant names our issue tracker once it has loaded the
+    integration, and before that its own or "the custom integration author".
+    """
+    if known:
+        await async_get_integration(hass, INTEGRATION)
+        caplog.clear()
+    await DIRECT_REPORTS[report](hass, domain)
+
+    logged = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(logged) == 1, logged
+    ours = domain == INTEGRATION
+    assert [r.getMessage() for r in REPORTS.take()] == (logged if ours else [])
 
 
 INHERITS_A_DEPRECATED_MEMBER = """
