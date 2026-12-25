@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -185,3 +186,52 @@ def test_every_written_key_is_declared_as_the_charger_reports_it() -> None:
         if not matches:
             mismatched.append(f"{key}: declared {json_type}, reported {reported!r}")
     assert mismatched == []
+
+
+# Where a label departs from the definition's word for the same value, on
+# purpose. A new difference has to be entered here, by someone who looked:
+# Lock feedback once showed "Unlocked" for a problem locking the cable.
+WORDED_DIFFERENTLY = {
+    "access_state": {1: "Authentication Required"},  # Wait
+    "access_control": {1: "Authentication Required"},
+    # Whether a car is plugged in, read from the car state.
+    "car_connected": {
+        0: "Unknown",
+        1: "Disconnected",
+        2: "Connected",
+        3: "Connected",
+        4: "Connected",
+    },
+    "car_state": {0: "Unknown"},  # Unknown/Error; 5 is Error
+    "internal_error": {10: "Contactor Missing"},  # ContactorMiss
+    "lock_feedback": {1: "Lock Problem", 2: "Unlock Problem"},  # ProblemLock
+    "charging_reason": {
+        0: "Not Charging - No Charge Control Data",  # NoChargeCtrlData
+        8: "Charging - Automatic Stop Test",  # AutomaticStopTestLadung
+    },
+    "wifi_state": {0: "Idle", 1: "No SSID Available"},  # IDLE_STATUS
+    "charging_mode": {4: "Eco", 5: "Next Trip"},  # the app's names
+    "phase_switch": {1: "1 Phase", 2: "3 Phases"},  # Force_1, Force_3
+}
+
+
+def _words(label: str) -> str:
+    """A label without what only spells it: case, spaces, "Because"."""
+    return re.sub(r"because|[^a-z0-9]", "", label.lower())
+
+
+def test_every_label_says_what_the_definition_says() -> None:
+    """Values the definition does not name are left out: nothing to compare."""
+    defined = load_api_definition().properties
+    differing: dict[str, dict[int, str]] = {}
+    for description in (*SENSOR_DESCRIPTIONS, *SELECT_DESCRIPTIONS):
+        labels = getattr(description, "enum", None) or getattr(
+            description, "select_options", None
+        )
+        names = defined.get(description.charger_key, {}).get("valueMap", {})
+        for value, label in (labels or {}).items():
+            name = names.get(str(value))
+            if name is not None and _words(name) != _words(label):
+                differing.setdefault(description.key, {})[value] = label
+
+    assert differing == WORDED_DIFFERENTLY
