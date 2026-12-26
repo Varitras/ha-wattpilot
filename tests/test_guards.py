@@ -515,7 +515,7 @@ def test_manifest_is_consistent() -> None:
     # pydantic. bcrypt and packaging come with Home Assistant.
     assert manifest["requirements"] == ["websockets>=15.0"]
     assert manifest["config_flow"] is True
-    assert manifest["version"] == "0.4.0b1"
+    assert manifest["version"] == "0.4.0b2"
     assert manifest["codeowners"] == ["@Varitras"]
     assert manifest["integration_type"] == "device"
     assert manifest["loggers"] == ["custom_components.wattpilot"]

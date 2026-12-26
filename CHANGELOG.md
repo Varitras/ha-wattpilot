@@ -6,13 +6,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0b2] - 2026-12-26
+
+The second beta of 0.4.0. It fixes problems with test firmware on the
+charger, stops an update that would go back to an older firmware, and
+removes more personal data from the diagnostics download. Requires Home
+Assistant 2026.9.0 or newer. Entity IDs stay the same.
+
+If you come from 0.3.0, first read the three entries marked **Breaking** in
+the [notes of 0.4.0b1](https://github.com/Varitras/ha-wattpilot/releases/tag/v0.4.0b1).
+From an older version, read the notes of the releases in between as well.
+
 ### Fixed
 
 - With test firmware, a so-called release candidate such as 44.0-rc1, six
   entities could be missing: **Battery boost**, **Battery boost type**,
   **Boost discharges battery until**, **Discharge PV battery**, **PV surplus
   discharges battery until** and **Button current change lock**. The
-  firmware update also stayed on offer after it had been installed.
+  firmware update also stayed on offer after it had been installed, and an
+  older firmware could be offered as an update.
 - The action `update.install` without a version could install the same
   firmware again, or an older one. It now stops with a message when there is
   no newer firmware. To go back on purpose, name the version.
@@ -819,7 +831,8 @@ former builds on.
 - `trx` starts at its real value: `null` is that property's "no
   transaction", not the absence of a value.
 
-[Unreleased]: https://github.com/Varitras/ha-wattpilot/compare/v0.4.0b1...HEAD
+[Unreleased]: https://github.com/Varitras/ha-wattpilot/compare/v0.4.0b2...HEAD
+[0.4.0b2]: https://github.com/Varitras/ha-wattpilot/compare/v0.4.0b1...v0.4.0b2
 [0.4.0b1]: https://github.com/Varitras/ha-wattpilot/compare/v0.3.0...v0.4.0b1
 [0.3.0]: https://github.com/Varitras/ha-wattpilot/compare/v0.2.0...v0.3.0
 [0.3.0b2]: https://github.com/Varitras/ha-wattpilot/compare/v0.3.0b1...v0.3.0b2
