@@ -28,10 +28,10 @@ cd "$(dirname "$0")/.." || exit 1
 # Called by name through run_gate below, which shellcheck cannot follow.
 # shellcheck disable=SC2329
 mutation_gate() {
-    # Discard the whole sandbox first. mutmut keeps each mutant's verdict there
-    # and only retests mutants whose *source* changed -- so after adding tests
-    # alone it replays the old verdicts. Measured: a rerun after 24 new tests
-    # reported the identical 104 survivors until this directory was removed.
+    # Discard the whole sandbox first: mutmut keeps each mutant's verdict there.
+    # Up to 3.8 it replayed the old verdicts after tests alone had changed, and
+    # a rerun after 24 new tests reported the identical 104 survivors. Starting
+    # empty does not depend on what it decides to retest.
     rm -rf mutants
     mutmut run || return $?
 
